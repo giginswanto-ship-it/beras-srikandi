@@ -27,10 +27,20 @@ Tersedia dalam **2 mode lengkap**:
 - **Penjualan Karungan (per Karung):** tetap mengikuti **jenis beras per karung** (mis. Pandan Wangi, Setra Ramos / IR64, Rojo Lele, Beras Pulen Super, dst.).
 
 ### 3. Fitur Buka Karung & Mix ke Kotak Eceran
-- Berlaku untuk semua jenis stok beras karungan di warung.
-- Membuka `N` karung mengurangi stok karungan utuh (`stockBags`) dan menambah stok literan (`stockLiters`) ke kotak harga eceran tujuan.
+- Berlaku untuk semua jenis stok beras karungan di **Warung Girang**.
+- Membuka `N` karung mengurangi stok karungan utuh Warung Girang (`stockBags`) dan menambah stok literan (`stockLiters`) ke kotak harga eceran tujuan.
 - **Modal rata-rata tertimbang per liter (HPP mix):**
   - `avgCostPerLiter baru = ((Stok Lama × Modal Lama) + (Liter Masuk × Modal Beras Karung)) ÷ (Stok Lama + Liter Masuk)`
+
+### 3B. Fitur Pindah Warung Icih / Empud (2 Lokasi Stok Karungan + Spread Rp 5.000/Krg)
+- Sisa stok karungan utuh tercatat terpisah di **2 warung**:
+  - **Warung Girang** (`stockBags`)
+  - **Warung Icih / Empud** (`stockBagsIcih`)
+- **Pindah Karung (Kasir & Owner):** memindahkan `N` karung dari Warung Girang → Warung Icih/Empud (**belum** menambah omset penjualan).
+- **Pembayaran Diterima dari Warung Icih (Owner):** mengurangi stok di Warung Icih/Empud dan baru menambah **Omset Penjualan Duta Beras Srikandi** dengan **spread Rp 5.000 per karung**:
+  - `Harga Setoran / Karung = Modal Beli / Karung + Rp 5.000`
+  - `Omset Penjualan (+) = Jumlah Karung × (Modal Beli + Rp 5.000)`
+  - `Laba / Spread (+) = Jumlah Karung × Rp 5.000`
 
 ### 4. Perkiraan Nilai Stok Harian
 Tersimpan otomatis per tanggal (`dailyStockSnapshots[YYYY-MM-DD]`):

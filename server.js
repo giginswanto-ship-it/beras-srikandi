@@ -21,6 +21,7 @@ const EXPENSE_CATEGORIES = [
 
 const DEFAULT_KG_PER_BAG = 25;
 const DEFAULT_LITERS_PER_KG = 1.25; // 1 liter beras ≈ 0,8 kg => 1 kg = 1,25 liter (25 kg = 31,25 liter)
+const DEFAULT_ICIH_SPREAD = 5000; // Spread Duta Beras Srikandi dari penjualan Warung Icih/Empud (Rp 5.000/karung)
 
 function hashUserPassword(username, password) {
   const normUser = String(username || '').trim().toLowerCase();
@@ -135,6 +136,8 @@ function sanitizeStateForKasir(db) {
       prevAvgCost: 0,
       newAvgCost: 0
     })),
+    icihTransfers: db.icihTransfers || [],
+    icihPayments: [],
     cashOuts: db.cashOuts || [],
     dailyCashOpenings: db.dailyCashOpenings || {},
     dailyStockSnapshots: {},
@@ -249,6 +252,8 @@ const DEFAULT_DB = {
   sales: [],
   purchases: [],
   bagOpens: [],
+  icihTransfers: [],
+  icihPayments: [],
   cashOuts: [],
   dailyCashOpenings: {},
   dailyStockSnapshots: {},
@@ -271,8 +276,12 @@ function normalizeTier(t) {
 }
 
 function buildStockSnapshot(riceTypes, retailTiers) {
+  let totalBagsGirang = 0;
+  let totalBagsIcih = 0;
   let totalBags = 0;
   let totalLiters = 0;
+  let totalBagsGirangValue = 0;
+  let totalBagsIcihValue = 0;
   let totalBagsValue = 0;
   let totalRetailValue = 0;
 
@@ -280,11 +289,19 @@ function buildStockSnapshot(riceTypes, retailTiers) {
     const kgPerBag = Number(r.kgPerBag) || DEFAULT_KG_PER_BAG;
     const litersPerBag = Number(r.litersPerBag) || round2(kgPerBag * DEFAULT_LITERS_PER_KG);
     const stockBags = round2(Number(r.stockBags) || 0);
+    const stockBagsIcih = round2(Number(r.stockBagsIcih) || 0);
+    const totalItemBags = round2(stockBags + stockBagsIcih);
     const costPerBag = Math.round(Number(r.costPerBag) || 0);
     const costPerLiter = litersPerBag > 0 ? Math.round(costPerBag / litersPerBag) : 0;
-    const bagsValue = Math.round(stockBags * costPerBag);
+    const girangValue = Math.round(stockBags * costPerBag);
+    const icihValue = Math.round(stockBagsIcih * costPerBag);
+    const bagsValue = girangValue + icihValue;
 
-    totalBags = round2(totalBags + stockBags);
+    totalBagsGirang = round2(totalBagsGirang + stockBags);
+    totalBagsIcih = round2(totalBagsIcih + stockBagsIcih);
+    totalBags = round2(totalBags + totalItemBags);
+    totalBagsGirangValue += girangValue;
+    totalBagsIcihValue += icihValue;
     totalBagsValue += bagsValue;
 
     return {
@@ -293,8 +310,12 @@ function buildStockSnapshot(riceTypes, retailTiers) {
       kgPerBag,
       litersPerBag,
       stockBags,
+      stockBagsIcih,
+      totalItemBags,
       costPerBag,
       costPerLiter,
+      girangValue,
+      icihValue,
       bagsValue
     };
   });
@@ -322,8 +343,12 @@ function buildStockSnapshot(riceTypes, retailTiers) {
 
   return {
     updatedAt: getLocalTimeStr(),
+    totalBagsGirang,
+    totalBagsIcih,
     totalBags,
     totalLiters,
+    totalBagsGirangValue: Math.round(totalBagsGirangValue),
+    totalBagsIcihValue: Math.round(totalBagsIcihValue),
     totalBagsValue: Math.round(totalBagsValue),
     totalRetailValue: Math.round(totalRetailValue),
     totalStockValue: Math.round(totalBagsValue + totalRetailValue),
@@ -341,11 +366,15 @@ function normalizeRice(r) {
   const litersPerBag = Number(r.litersPerBag) > 0
     ? round2(Number(r.litersPerBag))
     : round2(kgPerBag * litersPerKg);
+  const stockBags = Math.max(0, round2(Number(r.stockBags) || 0));
+  const stockBagsIcih = Math.max(0, round2(Number(r.stockBagsIcih) || 0));
   return {
     ...r,
     kgPerBag,
     litersPerKg,
-    litersPerBag
+    litersPerBag,
+    stockBags,
+    stockBagsIcih
   };
 }
 
@@ -374,6 +403,8 @@ function normalizeDb(data) {
     sales: Array.isArray(data.sales) ? data.sales : [],
     purchases: Array.isArray(data.purchases) ? data.purchases : [],
     bagOpens: Array.isArray(data.bagOpens) ? data.bagOpens : [],
+    icihTransfers: Array.isArray(data.icihTransfers) ? data.icihTransfers : [],
+    icihPayments: Array.isArray(data.icihPayments) ? data.icihPayments : [],
     cashOuts: Array.isArray(data.cashOuts) ? data.cashOuts : [],
     dailyCashOpenings: data.dailyCashOpenings && typeof data.dailyCashOpenings === 'object'
       ? data.dailyCashOpenings
@@ -575,6 +606,8 @@ function getAllActiveDates(db) {
   db.sales.forEach(s => s.date && dateSet.add(s.date));
   db.purchases.forEach(p => p.date && dateSet.add(p.date));
   (db.bagOpens || []).forEach(b => b.date && dateSet.add(b.date));
+  (db.icihTransfers || []).forEach(t => t.date && dateSet.add(t.date));
+  (db.icihPayments || []).forEach(p => p.date && dateSet.add(p.date));
   db.cashOuts.forEach(c => c.date && dateSet.add(c.date));
   Object.keys(db.dailyCashOpenings || {}).forEach(d => d && dateSet.add(d));
   Object.keys(db.dailyStockSnapshots || {}).forEach(d => d && dateSet.add(d));
@@ -856,6 +889,7 @@ const server = http.createServer(async (req, res) => {
         ? round2(Number(body.litersPerBag))
         : round2(kgPerBag * litersPerKg);
       const stockBags = Math.max(0, round2(Number(body.stockBags) || 0));
+      const stockBagsIcih = Math.max(0, round2(Number(body.stockBagsIcih) || 0));
       const stockLiters = body.stockLiters !== undefined && body.stockLiters !== ''
         ? Math.max(0, round2(Number(body.stockLiters) || 0))
         : round2(stockBags * conv);
@@ -870,6 +904,7 @@ const server = http.createServer(async (req, res) => {
         sellPerLiter: Math.max(0, Number(body.sellPerLiter) || 0),
         sellPerBag: Math.max(0, Number(body.sellPerBag) || 0),
         stockBags,
+        stockBagsIcih,
         stockLiters
       };
       db.riceTypes.push(newRice);
@@ -897,6 +932,7 @@ const server = http.createServer(async (req, res) => {
       if (body.sellPerLiter !== undefined) rice.sellPerLiter = Math.max(0, Number(body.sellPerLiter) || 0);
       if (body.sellPerBag !== undefined) rice.sellPerBag = Math.max(0, Number(body.sellPerBag) || 0);
       if (body.stockBags !== undefined) rice.stockBags = Math.max(0, round2(Number(body.stockBags) || 0));
+      if (body.stockBagsIcih !== undefined) rice.stockBagsIcih = Math.max(0, round2(Number(body.stockBagsIcih) || 0));
       if (body.stockLiters !== undefined) rice.stockLiters = Math.max(0, round2(Number(body.stockLiters) || 0));
 
       writeDb(db);
@@ -1097,12 +1133,22 @@ const server = http.createServer(async (req, res) => {
         for (const item of tx.items) {
           if (item.mode === 'karung') {
             const rice = db.riceTypes.find(r => r.id === item.riceId);
-            if (rice) rice.stockBags = round2((rice.stockBags || 0) + (Number(item.qty) || 0));
+            if (rice) {
+              if (tx.source === 'warung_icih') {
+                rice.stockBagsIcih = round2((rice.stockBagsIcih || 0) + (Number(item.qty) || 0));
+              } else {
+                rice.stockBags = round2((rice.stockBags || 0) + (Number(item.qty) || 0));
+              }
+            }
           } else {
             const tier = db.retailTiers.find(t => t.id === (item.tierId || item.riceId));
             if (tier) tier.stockLiters = round2((tier.stockLiters || 0) + (Number(item.qty) || 0));
           }
         }
+      }
+
+      if (tx.source === 'warung_icih') {
+        db.icihPayments = (db.icihPayments || []).filter(p => p.linkedSaleId !== id && p.id !== tx.linkedIcihPaymentId);
       }
 
       db.sales = db.sales.filter(s => s.id !== id);
@@ -1465,6 +1511,192 @@ const server = http.createServer(async (req, res) => {
       }
 
       db.bagOpens = db.bagOpens.filter(b => b.id !== id);
+      writeDb(db);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // --- Pindah Karung ke Warung Icih/Empud (Kasir & Owner) ---
+    if (pathname === '/api/icih/transfer' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const db = readDb();
+      const rice = db.riceTypes.find(r => r.id === body.riceId);
+      if (!rice) return sendJson(res, 404, { error: 'Jenis beras karungan tidak ditemukan' });
+
+      const bags = Math.floor(Number(body.bags) || 0);
+      if (!Number.isInteger(bags) || bags < 1) {
+        return sendJson(res, 400, { error: 'Jumlah karung yang dipindah minimal 1 karung (bilangan bulat)' });
+      }
+      if ((rice.stockBags || 0) < bags) {
+        return sendJson(res, 400, {
+          error: `Stok karung di Warung Girang tidak cukup (tersedia ${rice.stockBags || 0} karung)`
+        });
+      }
+
+      rice.stockBags = Math.max(0, round2((rice.stockBags || 0) - bags));
+      rice.stockBagsIcih = round2((rice.stockBagsIcih || 0) + bags);
+
+      const dateStr = body.date || getLocalDateStr();
+      const entry = {
+        id: 'TRF-' + Date.now(),
+        date: dateStr,
+        timestamp: body.timestamp || getLocalTimeStr(),
+        riceId: rice.id,
+        riceName: rice.name,
+        bags,
+        kgPerBag: Number(rice.kgPerBag) || DEFAULT_KG_PER_BAG,
+        note: String(body.note || '').trim(),
+        cashierName: authUser ? authUser.username : '',
+        stockGirangAfter: rice.stockBags,
+        stockIcihAfter: rice.stockBagsIcih
+      };
+
+      db.icihTransfers.unshift(entry);
+      writeDb(db);
+      return sendJson(res, 201, {
+        transfer: entry,
+        rice: isOwner ? rice : { ...rice, costPerBag: 0 },
+        recap: isOwner ? computeDailyRecap(db, dateStr) : null
+      });
+    }
+
+    if (pathname.startsWith('/api/icih/transfer/') && req.method === 'DELETE') {
+      const id = decodeURIComponent(pathname.slice('/api/icih/transfer/'.length));
+      const db = readDb();
+      const entry = (db.icihTransfers || []).find(t => t.id === id);
+      if (!entry) return sendJson(res, 404, { error: 'Riwayat pindah karung tidak ditemukan' });
+
+      const rice = db.riceTypes.find(r => r.id === entry.riceId || r.name === entry.riceName);
+      if (rice) {
+        if ((rice.stockBagsIcih || 0) < (Number(entry.bags) || 0)) {
+          return sendJson(res, 400, {
+            error: `Tidak dapat dibatalkan: sisa stok ${rice.name} di Warung Icih/Empud hanya ${rice.stockBagsIcih || 0} karung (sebagian sudah dibayar/terjual).`
+          });
+        }
+        rice.stockBagsIcih = Math.max(0, round2((rice.stockBagsIcih || 0) - (Number(entry.bags) || 0)));
+        rice.stockBags = round2((rice.stockBags || 0) + (Number(entry.bags) || 0));
+      }
+
+      db.icihTransfers = (db.icihTransfers || []).filter(t => t.id !== id);
+      writeDb(db);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // --- Terima Pembayaran dari Warung Icih/Empud (Khusus Owner: Mengurangi Stok Icih & Tambah Omset + Spread Rp 5.000/Krg) ---
+    if (pathname === '/api/icih/payment' && req.method === 'POST') {
+      if (denyIfNotOwner()) return;
+      const body = await parseJsonBody(req);
+      const db = readDb();
+      const rice = db.riceTypes.find(r => r.id === body.riceId);
+      if (!rice) return sendJson(res, 404, { error: 'Jenis beras tidak ditemukan' });
+
+      const bags = Math.floor(Number(body.bags) || 0);
+      if (!Number.isInteger(bags) || bags < 1) {
+        return sendJson(res, 400, { error: 'Jumlah karung yang dibayar minimal 1 karung (bilangan bulat)' });
+      }
+      if ((rice.stockBagsIcih || 0) < bags) {
+        return sendJson(res, 400, {
+          error: `Stok ${rice.name} di Warung Icih/Empud tidak cukup (tersedia ${rice.stockBagsIcih || 0} karung)`
+        });
+      }
+
+      const costPerBag = Math.max(0, Math.round(Number(rice.costPerBag) || 0));
+      const spreadPerBag = body.spreadPerBag !== undefined && body.spreadPerBag !== ''
+        ? Math.max(0, Math.round(Number(body.spreadPerBag)))
+        : DEFAULT_ICIH_SPREAD;
+      const pricePerBag = costPerBag + spreadPerBag;
+      const totalOmzet = Math.round(bags * pricePerBag);
+      const totalCost = Math.round(bags * costPerBag);
+      const totalSpread = totalOmzet - totalCost;
+      const paymentMethod = body.paymentMethod === 'transfer' ? 'transfer' : 'tunai';
+      const dateStr = body.date || getLocalDateStr();
+      const timestamp = body.timestamp || getLocalTimeStr();
+      const note = String(body.note || '').trim();
+
+      rice.stockBagsIcih = Math.max(0, round2((rice.stockBagsIcih || 0) - bags));
+
+      const nowTs = Date.now();
+      const paymentId = 'ICH-' + nowTs;
+      const saleId = 'TRX-' + (nowTs + 1);
+
+      const saleTx = {
+        id: saleId,
+        date: dateStr,
+        timestamp,
+        source: 'warung_icih',
+        linkedIcihPaymentId: paymentId,
+        paymentMethod,
+        customerName: 'Warung Icih/Empud',
+        cashierName: authUser ? authUser.username : '',
+        cashierRole: authUser ? authUser.role : '',
+        items: [{
+          riceId: rice.id,
+          tierId: null,
+          riceName: `${rice.name} (Warung Icih)`,
+          mode: 'karung',
+          qty: bags,
+          unit: 'Karung',
+          pricePerUnit: pricePerBag,
+          costPerUnit: costPerBag,
+          subtotal: totalOmzet,
+          totalCost,
+          profit: totalSpread
+        }],
+        total: totalOmzet,
+        totalCost,
+        totalProfit: totalSpread,
+        cashReceived: totalOmzet,
+        change: 0,
+        note
+      };
+
+      const paymentEntry = {
+        id: paymentId,
+        date: dateStr,
+        timestamp,
+        riceId: rice.id,
+        riceName: rice.name,
+        bags,
+        costPerBag,
+        spreadPerBag,
+        pricePerBag,
+        totalOmzet,
+        totalCost,
+        totalSpread,
+        paymentMethod,
+        note,
+        cashierName: authUser ? authUser.username : '',
+        linkedSaleId: saleId,
+        stockIcihAfter: rice.stockBagsIcih
+      };
+
+      db.sales.unshift(saleTx);
+      db.icihPayments.unshift(paymentEntry);
+      writeDb(db);
+
+      return sendJson(res, 201, {
+        payment: paymentEntry,
+        sale: saleTx,
+        rice,
+        recap: computeDailyRecap(db, dateStr)
+      });
+    }
+
+    if (pathname.startsWith('/api/icih/payment/') && req.method === 'DELETE') {
+      if (denyIfNotOwner()) return;
+      const id = decodeURIComponent(pathname.slice('/api/icih/payment/'.length));
+      const db = readDb();
+      const p = (db.icihPayments || []).find(x => x.id === id);
+      if (!p) return sendJson(res, 404, { error: 'Riwayat pembayaran Warung Icih tidak ditemukan' });
+
+      const rice = db.riceTypes.find(r => r.id === p.riceId || r.name === p.riceName);
+      if (rice) {
+        rice.stockBagsIcih = round2((rice.stockBagsIcih || 0) + (Number(p.bags) || 0));
+      }
+
+      if (p.linkedSaleId) {
+        db.sales = db.sales.filter(s => s.id !== p.linkedSaleId);
+      }
+      db.icihPayments = (db.icihPayments || []).filter(x => x.id !== id);
       writeDb(db);
       return sendJson(res, 200, { ok: true });
     }

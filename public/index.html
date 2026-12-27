@@ -146,22 +146,22 @@
       <div class="grid-split">
         <!-- Kolom Kiri: Pilih Mode & Tambah Item -->
         <div class="stack">
-          <!-- RINGKASAN SISA STOK FISIK (TAMPIL DI AKUN KASIR & OWNER) -->
+          <!-- RINGKASAN SISA STOK FISIK 2 WARUNG (TAMPIL DI AKUN KASIR & OWNER) -->
           <div id="kasirPhysicalStockCard" class="card" style="padding:12px 14px;border:1.5px solid #86efac;background:linear-gradient(180deg,#f0fdf4 0%,#ffffff 100%);">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-              <span style="font-size:14px;font-weight:800;color:var(--brand-darker);">📦 Sisa Stok Fisik Warung</span>
-              <button type="button" onclick="switchTab('stok')" class="btn btn-amber-soft btn-xs">✂️ Buka Karung</button>
+              <span style="font-size:14.5px;font-weight:800;color:var(--brand-darker);">📦 Sisa Stok Fisik (2 Warung)</span>
+              <button type="button" onclick="switchTab('stok')" class="btn btn-amber-soft btn-xs">✂️ Buka / Pindah</button>
             </div>
             <div class="grid-2" style="gap:8px;">
               <div style="background:var(--surface);border:1.5px solid #bbf7d0;border-radius:11px;padding:9px 11px;">
-                <div class="meta-label" style="color:var(--brand-dark);">Stok Karungan</div>
+                <div class="meta-label" style="color:var(--brand-dark);">Karung Utuh (2 Warung)</div>
                 <div id="kasirPhysBags" style="font-size:20px;font-weight:900;color:var(--brand-darker);line-height:1.2;margin-top:2px;">0 Karung</div>
-                <div id="kasirPhysBagsSub" style="font-size:12px;font-weight:700;color:var(--text-muted);margin-top:2px;">Karung utuh di gudang</div>
+                <div id="kasirPhysBagsSub" style="font-size:12.5px;font-weight:700;color:var(--text-soft);margin-top:3px;line-height:1.35;">🏠 Girang: 0 • 🏪 Icih: 0</div>
               </div>
               <div style="background:var(--accent-soft);border:1.5px solid #fde68a;border-radius:11px;padding:9px 11px;">
                 <div class="meta-label" style="color:#92400e;">Stok Eceran</div>
                 <div id="kasirPhysLiters" style="font-size:20px;font-weight:900;color:#b45309;line-height:1.2;margin-top:2px;">0 Liter</div>
-                <div id="kasirPhysLitersSub" style="font-size:12px;font-weight:700;color:#78350f;margin-top:2px;">Siap jual di kotak ecer</div>
+                <div id="kasirPhysLitersSub" style="font-size:12.5px;font-weight:700;color:#78350f;margin-top:3px;line-height:1.35;">Siap jual di kotak ecer</div>
               </div>
             </div>
           </div>
@@ -712,6 +712,166 @@
             </div>
           </div>
 
+          <!-- ==================== FITUR PINDAH WARUNG ICIH / EMPUD (KARUNG) ==================== -->
+          <div id="icihWarungCard" class="card" style="border:2px solid #0284c7;background:linear-gradient(180deg, #f0f9ff 0%, #ffffff 24%);">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" style="color:#075985;">🏪 Pindah & Stok Warung Icih / Empud</h3>
+                <p class="card-sub">Kelola stok karung utuh di 2 warung (Warung Girang & Warung Icih/Empud)</p>
+              </div>
+              <span class="badge badge-info">Spread Rp 5rb/Krg</span>
+            </div>
+
+            <!-- RINGKASAN SISA STOK KARUNG DI 2 WARUNG -->
+            <div class="grid-2" style="margin-bottom:14px;">
+              <div style="background:var(--brand-soft);border:1.5px solid #86efac;border-radius:12px;padding:10px 12px;">
+                <div class="meta-label" style="color:var(--brand-dark);">🏠 Warung Girang</div>
+                <div id="icihSumGirang" style="font-size:21px;font-weight:900;color:var(--brand-darker);margin-top:2px;">0 Karung</div>
+                <div style="font-size:12px;font-weight:700;color:var(--brand-dark);">Stok karung utuh utama</div>
+              </div>
+              <div style="background:var(--info-light);border:1.5px solid #38bdf8;border-radius:12px;padding:10px 12px;">
+                <div class="meta-label" style="color:#075985;">🏪 Warung Icih / Empud</div>
+                <div id="icihSumIcih" style="font-size:21px;font-weight:900;color:#0369a1;margin-top:2px;">0 Karung</div>
+                <div style="font-size:12px;font-weight:700;color:#0c4a6e;">Titipan belum dibayar</div>
+              </div>
+            </div>
+
+            <!-- BAGIAN A: PINDAH KARUNG WARUNG GIRANG -> WARUNG ICIH/EMPUD (KASIR & OWNER) -->
+            <div style="background:var(--surface);border:1.5px solid var(--border-strong);border-radius:14px;padding:12px;margin-bottom:14px;">
+              <div style="font-size:15px;font-weight:800;color:#075985;margin-bottom:8px;">🚚 1. Pindah Karung ke Warung Icih / Empud</div>
+              <div class="inline-date-row">
+                <label for="icihTransferDateInput">📅 Tanggal Pindah</label>
+                <input type="date" id="icihTransferDateInput" onchange="onFormDateChange('icihTransferDateInput')" />
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="icihTransferRiceSelect">Pilih Jenis Beras (Dari Warung Girang)</label>
+                <select id="icihTransferRiceSelect" onchange="updateIcihTransferPreview()" class="select"></select>
+              </div>
+
+              <div class="grid-2" style="margin-bottom:10px;">
+                <div>
+                  <label class="field-label" for="icihTransferQtyInput">Jumlah Karung</label>
+                  <input type="number" id="icihTransferQtyInput" min="1" step="1" value="1" oninput="updateIcihTransferPreview()" class="input input-lg" />
+                </div>
+                <div>
+                  <label class="field-label">Tombol Cepat</label>
+                  <div class="grid-3" style="height:48px;">
+                    <button type="button" onclick="setIcihTransferQty(1)" class="btn btn-soft btn-sm">1 Krg</button>
+                    <button type="button" onclick="setIcihTransferQty(2)" class="btn btn-soft btn-sm">2 Krg</button>
+                    <button type="button" onclick="setIcihTransferQty(5)" class="btn btn-soft btn-sm">5 Krg</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid-2" style="margin-bottom:10px;">
+                <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:9px 10px;">
+                  <div class="meta-label">🏠 Warung Girang</div>
+                  <div id="icihTrfPreviewGirang" style="font-size:15px;font-weight:800;color:var(--text);margin-top:2px;">0 → 0 Krg</div>
+                </div>
+                <div style="background:var(--info-light);border:1px solid #7dd3fc;border-radius:10px;padding:9px 10px;">
+                  <div class="meta-label" style="color:#075985;">🏪 Warung Icih/Empud</div>
+                  <div id="icihTrfPreviewIcih" style="font-size:15px;font-weight:800;color:#0369a1;margin-top:2px;">0 → 0 Krg</div>
+                </div>
+              </div>
+              <div id="icihTrfHint" class="helper-text" style="margin-bottom:10px;font-weight:700;color:#0c4a6e;">
+                ℹ️ Pindah stok antar warung — <b>belum menambah omset penjualan</b> sampai pembayaran diterima.
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="icihTransferNoteInput">Catatan Pindah (Opsional)</label>
+                <input type="text" id="icihTransferNoteInput" class="input" placeholder="Misal: Kirim sore ke Warung Icih" />
+              </div>
+
+              <button type="button" id="btnExecuteIcihTransfer" onclick="executeIcihTransfer()" class="btn btn-brand btn-block">🚚 Pindah Karung ke Warung Icih</button>
+
+              <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border-strong);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                  <span style="font-size:13.5px;font-weight:800;color:#075985;">📋 Riwayat Pindah Karung</span>
+                  <span id="icihTransferCountBadge" class="badge badge-info">0 kali</span>
+                </div>
+                <div id="icihTransferList" class="list-stack"></div>
+              </div>
+            </div>
+
+            <!-- BAGIAN B: TERIMA PEMBAYARAN DARI WARUNG ICIH (KHUSUS OWNER — SPREAD Rp 5.000/KARUNG) -->
+            <div id="icihPaymentSection" style="background:var(--brand-soft);border:1.5px solid var(--brand);border-radius:14px;padding:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                <span style="font-size:15px;font-weight:800;color:var(--brand-darker);">💰 2. Terima Pembayaran Warung Icih</span>
+                <span class="badge badge-brand">Masuk Omset + Spread Rp 5.000/Krg</span>
+              </div>
+              <p class="helper-text" style="margin-top:0;margin-bottom:10px;color:var(--brand-darker);font-weight:600;">
+                Mengurangi stok di <b>Warung Icih/Empud</b> dan mencatatnya sebagai <b>Omset Penjualan Duta Beras Srikandi</b> dengan spread <b>Rp 5.000 / karung</b>.
+              </p>
+
+              <div class="inline-date-row">
+                <label for="icihPayDateInput">📅 Tanggal Pembayaran</label>
+                <input type="date" id="icihPayDateInput" onchange="onFormDateChange('icihPayDateInput')" />
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="icihPayRiceSelect">Pilih Jenis Beras (Stok di Warung Icih)</label>
+                <select id="icihPayRiceSelect" onchange="updateIcihPaymentPreview()" class="select"></select>
+              </div>
+
+              <div class="grid-2" style="margin-bottom:10px;">
+                <div>
+                  <label class="field-label" for="icihPayQtyInput">Jumlah Karung Dibayar</label>
+                  <input type="number" id="icihPayQtyInput" min="1" step="1" value="1" oninput="updateIcihPaymentPreview()" class="input input-lg input-amber" />
+                </div>
+                <div>
+                  <label class="field-label" for="icihPaySpreadInput">Spread / Karung (Rp)</label>
+                  <input type="number" id="icihPaySpreadInput" min="0" step="500" value="5000" oninput="updateIcihPaymentPreview()" class="input input-lg" />
+                </div>
+              </div>
+
+              <div class="grid-3" style="margin-bottom:10px;">
+                <button type="button" onclick="setIcihPayQty(1)" class="btn btn-amber-soft btn-sm">1 Krg</button>
+                <button type="button" onclick="setIcihPayQty(2)" class="btn btn-amber-soft btn-sm">2 Krg</button>
+                <button type="button" onclick="setIcihPayQty(5)" class="btn btn-amber-soft btn-sm">5 Krg</button>
+              </div>
+
+              <div class="field">
+                <label class="field-label">Metode Terima Pembayaran</label>
+                <div class="pay-toggle">
+                  <button type="button" id="icihPayMethodTunai" onclick="setIcihPayMethod('tunai')" class="pay-opt active">💵 Tunai (Kas Laci)</button>
+                  <button type="button" id="icihPayMethodTransfer" onclick="setIcihPayMethod('transfer')" class="pay-opt">🏦 Transfer (Bank)</button>
+                </div>
+              </div>
+
+              <div class="highlight-box" style="margin-bottom:10px;background:var(--surface);border-color:var(--brand);flex-direction:column;align-items:stretch;gap:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div>
+                    <div class="meta-label">Omset Penjualan (+)</div>
+                    <div id="icihPayPreviewOmzet" class="big-num brand" style="font-size:22px;">Rp 0</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div class="meta-label" style="color:#92400e;">Spread / Laba (+)</div>
+                    <div id="icihPayPreviewSpread" class="big-num amber" style="font-size:21px;">Rp 0</div>
+                  </div>
+                </div>
+                <div id="icihPayPreviewFormula" style="font-size:12.5px;font-weight:700;color:var(--text-soft);border-top:1px dashed var(--border);padding-top:6px;">
+                  Pilih jenis beras di Warung Icih/Empud
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="icihPayNoteInput">Catatan Pembayaran (Opsional)</label>
+                <input type="text" id="icihPayNoteInput" class="input" placeholder="Misal: Setoran lunas Warung Icih" />
+              </div>
+
+              <button type="button" id="btnExecuteIcihPayment" onclick="executeIcihPayment()" class="btn btn-amber btn-block">💰 Terima Pembayaran & Tambah Omset</button>
+
+              <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #86efac;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                  <span style="font-size:13.5px;font-weight:800;color:var(--brand-darker);">📋 Riwayat Pembayaran Warung Icih</span>
+                  <span id="icihPaymentCountBadge" class="badge badge-brand">0 kali</span>
+                </div>
+                <div id="icihPaymentList" class="list-stack"></div>
+              </div>
+            </div>
+          </div>
+
           <!-- RINGKASAN 3 KARTU NILAI STOK HARGA BELI + KOTAK TIPE HARGA ECERAN -->
           <div class="card">
             <div class="card-header">
@@ -1072,17 +1232,21 @@
         <div id="mCalcFormula" style="font-size:11.5px;font-weight:700;color:var(--brand-dark);">25 kg × 1,25 = 31,25 Liter</div>
       </div>
 
+      <div class="field" style="margin-bottom:10px;">
+        <label class="field-label" for="mRiceSellBag">
+          <span>Jual / Karung (Rp)</span>
+          <span id="mProfitBag" style="font-size:12px;color:var(--brand);"></span>
+        </label>
+        <input type="number" id="mRiceSellBag" step="1000" placeholder="350000" oninput="updateRiceModalPreview()" class="input" />
+      </div>
       <div class="grid-2" style="margin-bottom:16px;">
         <div>
-          <label class="field-label" for="mRiceSellBag">
-            <span>Jual / Karung (Rp)</span>
-            <span id="mProfitBag" style="font-size:11px;color:var(--brand);"></span>
-          </label>
-          <input type="number" id="mRiceSellBag" step="1000" placeholder="350000" oninput="updateRiceModalPreview()" class="input" />
+          <label class="field-label" for="mRiceStockBags">🏠 Stok Girang (Krg)</label>
+          <input type="number" id="mRiceStockBags" step="1" min="0" value="0" class="input" />
         </div>
         <div>
-          <label class="field-label" for="mRiceStockBags">Stok Karung Utuh</label>
-          <input type="number" id="mRiceStockBags" step="1" value="0" class="input" />
+          <label class="field-label" for="mRiceStockBagsIcih">🏪 Stok Icih (Krg)</label>
+          <input type="number" id="mRiceStockBagsIcih" step="1" min="0" value="0" class="input" />
         </div>
       </div>
       <div class="grid-2">
@@ -1360,6 +1524,6 @@
   <!-- Toast Notifikasi -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=23"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>

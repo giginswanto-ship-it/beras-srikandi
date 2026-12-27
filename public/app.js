@@ -7,6 +7,7 @@ const AUTH_SESSION_KEY = 'duta_beras_auth_v1';
 const AUTH_USERS_KEY = 'duta_beras_users_v1';
 const DEFAULT_KG_PER_BAG = 25;
 const DEFAULT_LITERS_PER_KG = 1.25; // 1 liter beras ≈ 0,8 kg => 1 kg = 1,25 liter
+const DEFAULT_ICIH_SPREAD = 5000; // Spread Duta Beras Srikandi per karung di Warung Icih/Empud
 
 // Pure-JS SHA-256 (bekerja offline di file:// maupun http:// tanpa WebCrypto)
 function sha256Hex(ascii) {
@@ -145,10 +146,10 @@ const DEFAULT_STATE = {
   version: 4,
   storeName: 'DUTA BERAS SRIKANDI',
   riceTypes: [
-    { id: 'r1', name: 'Pandan Wangi', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 360000, sellPerBag: 390000, stockBags: 3 },
-    { id: 'r2', name: 'Setra Ramos / IR64', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 315000, sellPerBag: 340000, stockBags: 5 },
-    { id: 'r3', name: 'Rojo Lele', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 335000, sellPerBag: 365000, stockBags: 2 },
-    { id: 'r4', name: 'Beras Pulen Super', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 325000, sellPerBag: 350000, stockBags: 4 }
+    { id: 'r1', name: 'Pandan Wangi', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 360000, sellPerBag: 390000, stockBags: 3, stockBagsIcih: 0 },
+    { id: 'r2', name: 'Setra Ramos / IR64', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 315000, sellPerBag: 340000, stockBags: 5, stockBagsIcih: 0 },
+    { id: 'r3', name: 'Rojo Lele', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 335000, sellPerBag: 365000, stockBags: 2, stockBagsIcih: 0 },
+    { id: 'r4', name: 'Beras Pulen Super', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 325000, sellPerBag: 350000, stockBags: 4, stockBagsIcih: 0 }
   ],
   retailTiers: [
     { id: 't1', name: 'Eceran Rp 12.000', pricePerLiter: 12000, avgCostPerLiter: 10080, stockLiters: 31.25, mixNotes: 'Siap diisi / mix karung' },
@@ -162,6 +163,8 @@ const DEFAULT_STATE = {
   sales: [],
   purchases: [],
   bagOpens: [],
+  icihTransfers: [],
+  icihPayments: [],
   cashOuts: [],
   dailyCashOpenings: {},
   dailyStockSnapshots: {}
@@ -186,6 +189,7 @@ let cart = [];
 let selectedExpenseCat = 'operasional';
 let editExpenseCat = 'operasional';
 let buyPaymentSource = 'owner_bank'; // 'owner_bank' | 'cash_drawer'
+let icihPaymentMethod = 'tunai'; // 'tunai' | 'transfer'
 let activeDate = getLocalDateStr();
 let kasDate = activeDate;
 let reportMode = 'daily'; // 'daily' | 'range' | '7days' | 'month' | 'all'
@@ -315,6 +319,8 @@ function saveLocalCache() {
       sales: state.sales,
       purchases: state.purchases,
       bagOpens: state.bagOpens || [],
+      icihTransfers: state.icihTransfers || [],
+      icihPayments: state.icihPayments || [],
       cashOuts: state.cashOuts,
       dailyCashOpenings: state.dailyCashOpenings,
       dailyStockSnapshots: state.dailyStockSnapshots
@@ -334,10 +340,13 @@ function loadLocalCache() {
         return {
           ...def,
           ...parsed,
+          riceTypes: parsed.riceTypes.map(r => ({ ...r, stockBags: Math.max(0, round2(Number(r.stockBags) || 0)), stockBagsIcih: Math.max(0, round2(Number(r.stockBagsIcih) || 0)) })),
           retailTiers: Array.isArray(parsed.retailTiers) && parsed.retailTiers.length > 0 ? parsed.retailTiers : def.retailTiers,
           sales: Array.isArray(parsed.sales) ? parsed.sales : [],
           purchases: Array.isArray(parsed.purchases) ? parsed.purchases : [],
           bagOpens: Array.isArray(parsed.bagOpens) ? parsed.bagOpens : [],
+          icihTransfers: Array.isArray(parsed.icihTransfers) ? parsed.icihTransfers : [],
+          icihPayments: Array.isArray(parsed.icihPayments) ? parsed.icihPayments : [],
           cashOuts: Array.isArray(parsed.cashOuts) ? parsed.cashOuts : [],
           dailyCashOpenings: parsed.dailyCashOpenings || {},
           dailyStockSnapshots: parsed.dailyStockSnapshots || {}
@@ -406,11 +415,13 @@ async function syncStateFromServer() {
     state = {
       version: 5,
       storeName: data.storeName || 'DUTA BERAS SRIKANDI',
-      riceTypes: Array.isArray(data.riceTypes) ? data.riceTypes : [],
+      riceTypes: Array.isArray(data.riceTypes) ? data.riceTypes.map(r => ({ ...r, stockBags: Math.max(0, round2(Number(r.stockBags) || 0)), stockBagsIcih: Math.max(0, round2(Number(r.stockBagsIcih) || 0)) })) : [],
       retailTiers: Array.isArray(data.retailTiers) && data.retailTiers.length > 0 ? data.retailTiers : def.retailTiers,
       sales: Array.isArray(data.sales) ? data.sales : [],
       purchases: Array.isArray(data.purchases) ? data.purchases : [],
       bagOpens: Array.isArray(data.bagOpens) ? data.bagOpens : [],
+      icihTransfers: Array.isArray(data.icihTransfers) ? data.icihTransfers : [],
+      icihPayments: Array.isArray(data.icihPayments) ? data.icihPayments : [],
       cashOuts: Array.isArray(data.cashOuts) ? data.cashOuts : [],
       dailyCashOpenings: data.dailyCashOpenings || {},
       dailyStockSnapshots: data.dailyStockSnapshots || {}
@@ -612,6 +623,7 @@ function applyRoleUI() {
     stokKpi.classList.toggle('kpi-grid-3', owner);
   }
   document.getElementById('stokSumTotalCard')?.classList.toggle('hidden', !owner);
+  document.getElementById('icihPaymentSection')?.classList.toggle('hidden', !owner);
   document.getElementById('btnAddTier')?.classList.toggle('hidden', !owner);
   document.getElementById('btnAddRice')?.classList.toggle('hidden', !owner);
 
@@ -1047,8 +1059,12 @@ function openLastSavedReceipt() {
 // COMPUTATION ENGINE (REKAP HARIAN, POSISI STOK HARIAN & PERKIRAAN LABA)
 // =============================================================================
 function buildStockSnapshot(riceTypes, retailTiers) {
+  let totalBagsGirang = 0;
+  let totalBagsIcih = 0;
   let totalBags = 0;
   let totalLiters = 0;
+  let totalBagsGirangValue = 0;
+  let totalBagsIcihValue = 0;
   let totalBagsValue = 0;
   let totalRetailValue = 0;
 
@@ -1056,11 +1072,19 @@ function buildStockSnapshot(riceTypes, retailTiers) {
     const kgPerBag = getKgPerBag(r);
     const litersPerBag = getLitersPerBag(r);
     const stockBags = round2(Number(r.stockBags) || 0);
+    const stockBagsIcih = round2(Number(r.stockBagsIcih) || 0);
+    const totalItemBags = round2(stockBags + stockBagsIcih);
     const costPerBag = Math.round(Number(r.costPerBag) || 0);
     const costPerLiter = litersPerBag > 0 ? Math.round(costPerBag / litersPerBag) : 0;
-    const bagsValue = Math.round(stockBags * costPerBag);
+    const girangValue = Math.round(stockBags * costPerBag);
+    const icihValue = Math.round(stockBagsIcih * costPerBag);
+    const bagsValue = girangValue + icihValue;
 
-    totalBags = round2(totalBags + stockBags);
+    totalBagsGirang = round2(totalBagsGirang + stockBags);
+    totalBagsIcih = round2(totalBagsIcih + stockBagsIcih);
+    totalBags = round2(totalBags + totalItemBags);
+    totalBagsGirangValue += girangValue;
+    totalBagsIcihValue += icihValue;
     totalBagsValue += bagsValue;
 
     return {
@@ -1069,8 +1093,12 @@ function buildStockSnapshot(riceTypes, retailTiers) {
       kgPerBag,
       litersPerBag,
       stockBags,
+      stockBagsIcih,
+      totalItemBags,
       costPerBag,
       costPerLiter,
+      girangValue,
+      icihValue,
       bagsValue
     };
   });
@@ -1098,8 +1126,12 @@ function buildStockSnapshot(riceTypes, retailTiers) {
 
   return {
     updatedAt: getLocalTimeStr(),
+    totalBagsGirang,
+    totalBagsIcih,
     totalBags,
     totalLiters,
+    totalBagsGirangValue: Math.round(totalBagsGirangValue),
+    totalBagsIcihValue: Math.round(totalBagsIcihValue),
     totalBagsValue: Math.round(totalBagsValue),
     totalRetailValue: Math.round(totalRetailValue),
     totalStockValue: Math.round(totalBagsValue + totalRetailValue),
@@ -1343,7 +1375,7 @@ function syncAllDateInputs() {
     hDate.textContent = '📅 ' + shortLbl;
   }
 
-  ['activeDateInput', 'kasirDateInput', 'kasDateInput', 'buyDateInput', 'openBagDateInput'].forEach(id => {
+  ['activeDateInput', 'kasirDateInput', 'kasDateInput', 'buyDateInput', 'openBagDateInput', 'icihTransferDateInput', 'icihPayDateInput'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = activeDate;
   });
@@ -1367,6 +1399,7 @@ function setGlobalActiveDate(dateStr, announce = false) {
   renderHeaderPulse();
   renderKasView();
   renderOpenBagTodayHistory();
+  renderIcihSection();
   renderReportView();
   if (announce) {
     const isToday = next === getLocalDateStr();
@@ -1446,17 +1479,16 @@ function renderHeaderPulse() {
   const stockValEl = document.getElementById('pulseStockVal');
   const stockQtyEl = document.getElementById('pulseStockQty');
   if (stockValEl) stockValEl.textContent = `Nilai: ${formatRp(stockSnap.totalStockValue)}`;
-  if (stockQtyEl) stockQtyEl.textContent = `${formatNum(liveSnap.totalBags)} Karung • ${formatNum(liveSnap.totalLiters)} Liter`;
+  if (stockQtyEl) stockQtyEl.textContent = `Girang: ${formatNum(liveSnap.totalBagsGirang)} Krg • Icih: ${formatNum(liveSnap.totalBagsIcih)} Krg • ${formatNum(liveSnap.totalLiters)} L`;
 
-  // Perbarui kartu Sisa Stok Fisik di Tab Kasir (tampil untuk Kasir & Owner)
+  // Perbarui kartu Sisa Stok Fisik 2 Warung di Tab Kasir (tampil untuk Kasir & Owner)
   const kBags = document.getElementById('kasirPhysBags');
   const kBagsSub = document.getElementById('kasirPhysBagsSub');
   const kLiters = document.getElementById('kasirPhysLiters');
   const kLitersSub = document.getElementById('kasirPhysLitersSub');
-  const readyRiceCount = (state.riceTypes || []).filter(r => (Number(r.stockBags) || 0) > 0).length;
   const readyTierCount = (state.retailTiers || []).filter(t => (Number(t.stockLiters) || 0) > 0).length;
   if (kBags) kBags.textContent = `${formatNum(liveSnap.totalBags)} Karung`;
-  if (kBagsSub) kBagsSub.textContent = `${readyRiceCount} dari ${(state.riceTypes || []).length} jenis tersedia`;
+  if (kBagsSub) kBagsSub.textContent = `🏠 Girang: ${formatNum(liveSnap.totalBagsGirang)} Krg • 🏪 Icih: ${formatNum(liveSnap.totalBagsIcih)} Krg`;
   if (kLiters) kLiters.textContent = `${formatNum(liveSnap.totalLiters)} Liter`;
   if (kLitersSub) kLitersSub.textContent = `${readyTierCount} dari ${(state.retailTiers || []).length} kotak terisi`;
 }
@@ -1483,6 +1515,7 @@ function switchTab(tab) {
     onBuyRiceChange();
     renderOpenBagBoard();
     updateOpenBagPreview();
+    renderIcihSection();
     renderRetailTierList();
     renderRiceList();
   } else if (tab === 'laporan') {
@@ -1501,6 +1534,7 @@ function refreshAllViews() {
   onBuyRiceChange();
   renderOpenBagBoard();
   updateOpenBagPreview();
+  renderIcihSection();
   renderRetailTierList();
   renderRiceList();
   renderManageRiceModalList();
@@ -1665,10 +1699,14 @@ function populateRiceSelects() {
   const bSel = document.getElementById('buyRiceSelect');
   const oSel = document.getElementById('openBagRiceSelect');
   const tSel = document.getElementById('openBagTierSelect');
+  const itSel = document.getElementById('icihTransferRiceSelect');
+  const ipSel = document.getElementById('icihPayRiceSelect');
   const prevK = kSel ? kSel.value : '';
   const prevB = bSel ? bSel.value : '';
   const prevO = oSel ? oSel.value : '';
   const prevT = tSel ? tSel.value : '';
+  const prevIT = itSel ? itSel.value : '';
+  const prevIP = ipSel ? ipSel.value : '';
 
   const html = state.riceTypes.map(r =>
     `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`
@@ -1677,6 +1715,16 @@ function populateRiceSelects() {
   if (kSel) kSel.innerHTML = html || '<option value="">Belum ada jenis beras</option>';
   if (bSel) bSel.innerHTML = (html || '') + '<option value="__NEW__">➕ Jenis Beras Baru (Ketik di kolom bawah)</option>';
   if (oSel) oSel.innerHTML = html || '<option value="">Belum ada jenis beras</option>';
+  if (itSel) {
+    itSel.innerHTML = state.riceTypes.map(r =>
+      `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (Girang: ${formatNum(r.stockBags || 0)} Krg • Icih: ${formatNum(r.stockBagsIcih || 0)} Krg)</option>`
+    ).join('') || '<option value="">Belum ada jenis beras</option>';
+  }
+  if (ipSel) {
+    ipSel.innerHTML = state.riceTypes.map(r =>
+      `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (Stok Warung Icih: ${formatNum(r.stockBagsIcih || 0)} Krg)</option>`
+    ).join('') || '<option value="">Belum ada jenis beras</option>';
+  }
 
   if (tSel) {
     const tierHtml = (state.retailTiers || []).map(t =>
@@ -1689,6 +1737,15 @@ function populateRiceSelects() {
   if (kSel && prevK && state.riceTypes.some(r => r.id === prevK)) kSel.value = prevK;
   if (bSel && (prevB === '__NEW__' || (prevB && state.riceTypes.some(r => r.id === prevB)))) bSel.value = prevB;
   if (oSel && prevO && state.riceTypes.some(r => r.id === prevO)) oSel.value = prevO;
+  if (itSel && prevIT && state.riceTypes.some(r => r.id === prevIT)) itSel.value = prevIT;
+  if (ipSel) {
+    if (prevIP && state.riceTypes.some(r => r.id === prevIP)) {
+      ipSel.value = prevIP;
+    } else {
+      const withIcihStock = state.riceTypes.find(r => (Number(r.stockBagsIcih) || 0) > 0);
+      if (withIcihStock) ipSel.value = withIcihStock.id;
+    }
+  }
 }
 
 function updateKasirCalc() {
@@ -3463,6 +3520,403 @@ async function deleteBagOpen(id) {
 }
 
 // =============================================================================
+// FITUR PINDAH WARUNG ICIH / EMPUD (2 LOKASI KARUNG + SPREAD Rp 5.000/KARUNG)
+// =============================================================================
+function renderIcihSection() {
+  const snap = buildStockSnapshot(state.riceTypes, state.retailTiers);
+  const elGirang = document.getElementById('icihSumGirang');
+  const elIcih = document.getElementById('icihSumIcih');
+  if (elGirang) elGirang.textContent = `${formatNum(snap.totalBagsGirang)} Karung`;
+  if (elIcih) elIcih.textContent = `${formatNum(snap.totalBagsIcih)} Karung`;
+
+  updateIcihTransferPreview();
+  renderIcihTransferList();
+  if (isOwnerUser()) {
+    updateIcihPaymentPreview();
+    renderIcihPaymentList();
+  }
+}
+
+function setIcihTransferQty(val) {
+  const el = document.getElementById('icihTransferQtyInput');
+  if (el) el.value = val;
+  updateIcihTransferPreview();
+}
+
+function updateIcihTransferPreview() {
+  const sel = document.getElementById('icihTransferRiceSelect');
+  const gEl = document.getElementById('icihTrfPreviewGirang');
+  const iEl = document.getElementById('icihTrfPreviewIcih');
+  const hintEl = document.getElementById('icihTrfHint');
+  const btn = document.getElementById('btnExecuteIcihTransfer');
+  if (!sel || !gEl || !iEl) return;
+
+  const rice = state.riceTypes.find(r => r.id === sel.value);
+  const qty = Math.floor(Number(document.getElementById('icihTransferQtyInput')?.value) || 0);
+  if (!rice) {
+    gEl.textContent = '-';
+    iEl.textContent = '-';
+    if (btn) btn.disabled = true;
+    return;
+  }
+
+  const curG = Number(rice.stockBags) || 0;
+  const curI = Number(rice.stockBagsIcih) || 0;
+  const insufficient = qty < 1 || curG < qty;
+
+  gEl.textContent = `${formatNum(curG)} → ${formatNum(Math.max(0, round2(curG - Math.max(0, qty))))} Krg`;
+  gEl.style.color = insufficient ? 'var(--danger)' : 'var(--text)';
+  iEl.textContent = `${formatNum(curI)} → ${formatNum(round2(curI + Math.max(0, qty)))} Krg`;
+
+  if (hintEl) {
+    if (curG < qty) {
+      hintEl.style.color = 'var(--danger)';
+      hintEl.textContent = `⚠️ Stok Warung Girang untuk ${rice.name} tidak cukup (tersedia ${formatNum(curG)} Krg).`;
+    } else {
+      hintEl.style.color = '#0c4a6e';
+      hintEl.innerHTML = `ℹ️ Pindah <b>${formatNum(Math.max(0, qty))} Krg ${escapeHtml(rice.name)}</b> ke Warung Icih/Empud — <b>belum menambah omset penjualan</b> sampai pembayaran diterima.`;
+    }
+  }
+  if (btn) {
+    btn.disabled = insufficient;
+    btn.style.opacity = insufficient ? '0.55' : '1';
+  }
+}
+
+async function executeIcihTransfer() {
+  const riceId = document.getElementById('icihTransferRiceSelect')?.value || '';
+  const rice = state.riceTypes.find(r => r.id === riceId);
+  if (!rice) {
+    showToast('Pilih jenis beras terlebih dahulu!');
+    return;
+  }
+  const bags = Math.floor(Number(document.getElementById('icihTransferQtyInput')?.value) || 0);
+  if (!Number.isInteger(bags) || bags < 1) {
+    showToast('Jumlah karung minimal 1 karung (bilangan bulat)!');
+    return;
+  }
+  if ((rice.stockBags || 0) < bags) {
+    showToast(`Stok Warung Girang tidak cukup (tersedia ${formatNum(rice.stockBags)} Krg)!`);
+    return;
+  }
+
+  const date = document.getElementById('icihTransferDateInput')?.value || activeDate || getLocalDateStr();
+  const note = (document.getElementById('icihTransferNoteInput')?.value || '').trim();
+  const payload = { riceId: rice.id, bags, date, timestamp: getLocalTimeStr(), note };
+
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/icih/transfer', { method: 'POST', body: JSON.stringify(payload) });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal pindah karung: ' + err.message);
+      return;
+    }
+  } else {
+    rice.stockBags = Math.max(0, round2((rice.stockBags || 0) - bags));
+    rice.stockBagsIcih = round2((rice.stockBagsIcih || 0) + bags);
+    if (!Array.isArray(state.icihTransfers)) state.icihTransfers = [];
+    state.icihTransfers.unshift({
+      id: 'TRF-' + Date.now(),
+      ...payload,
+      riceName: rice.name,
+      kgPerBag: getKgPerBag(rice),
+      cashierName: currentUser ? currentUser.username : '',
+      stockGirangAfter: rice.stockBags,
+      stockIcihAfter: rice.stockBagsIcih
+    });
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  document.getElementById('icihTransferQtyInput').value = 1;
+  document.getElementById('icihTransferNoteInput').value = '';
+  showToast(`🚚 ${formatNum(bags)} Krg ${rice.name} dipindah ke Warung Icih/Empud!`);
+}
+
+function renderIcihTransferList() {
+  const container = document.getElementById('icihTransferList');
+  const badge = document.getElementById('icihTransferCountBadge');
+  if (!container) return;
+  const list = (state.icihTransfers || []).slice(0, 15);
+  if (badge) badge.textContent = `${(state.icihTransfers || []).length} kali`;
+  if (list.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:12px;font-size:13px;">Belum ada riwayat pindah karung ke Warung Icih/Empud.</div>';
+    return;
+  }
+  container.innerHTML = list.map(t => `
+    <div class="item-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:9px 11px;">
+      <div>
+        <div class="item-title" style="font-size:14.5px;">
+          🚚 ${formatNum(t.bags)} Krg ${escapeHtml(t.riceName)} → Warung Icih
+        </div>
+        <div class="item-sub" style="font-size:12.5px;">
+          ${escapeHtml(t.date || '')} • ${escapeHtml(t.timestamp || '')}${t.cashierName ? ` • 👤 ${escapeHtml(t.cashierName)}` : ''}${t.note ? ` • ${escapeHtml(t.note)}` : ''}
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;padding-top:5px;border-top:1px dashed var(--border);">
+        <button type="button" onclick="deleteIcihTransfer('${escapeHtml(t.id)}')" class="btn btn-danger-soft btn-xs">🗑️ Batalkan Pindah</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function deleteIcihTransfer(id) {
+  if (!confirm('Batalkan pindah karung ini? Karung akan dikembalikan dari Warung Icih/Empud ke Warung Girang.')) return;
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/icih/transfer/' + encodeURIComponent(id), { method: 'DELETE' });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal membatalkan pindah: ' + err.message);
+      return;
+    }
+  } else {
+    const entry = (state.icihTransfers || []).find(t => t.id === id);
+    if (entry) {
+      const rice = state.riceTypes.find(r => r.id === entry.riceId || r.name === entry.riceName);
+      if (rice) {
+        if ((rice.stockBagsIcih || 0) < (Number(entry.bags) || 0)) {
+          showToast(`Tidak bisa dibatalkan: sisa stok ${rice.name} di Warung Icih hanya ${formatNum(rice.stockBagsIcih || 0)} Krg!`);
+          return;
+        }
+        rice.stockBagsIcih = Math.max(0, round2((rice.stockBagsIcih || 0) - (Number(entry.bags) || 0)));
+        rice.stockBags = round2((rice.stockBags || 0) + (Number(entry.bags) || 0));
+      }
+    }
+    state.icihTransfers = (state.icihTransfers || []).filter(t => t.id !== id);
+    saveLocalCache();
+    refreshAllViews();
+  }
+  showToast('Pindah karung dibatalkan & stok dikembalikan ke Warung Girang');
+}
+
+function setIcihPayQty(val) {
+  const el = document.getElementById('icihPayQtyInput');
+  if (el) el.value = val;
+  updateIcihPaymentPreview();
+}
+
+function setIcihPayMethod(method) {
+  icihPaymentMethod = method === 'transfer' ? 'transfer' : 'tunai';
+  document.getElementById('icihPayMethodTunai')?.classList.toggle('active', icihPaymentMethod === 'tunai');
+  document.getElementById('icihPayMethodTransfer')?.classList.toggle('active', icihPaymentMethod === 'transfer');
+}
+
+function updateIcihPaymentPreview() {
+  const sel = document.getElementById('icihPayRiceSelect');
+  const omzetEl = document.getElementById('icihPayPreviewOmzet');
+  const spreadEl = document.getElementById('icihPayPreviewSpread');
+  const formEl = document.getElementById('icihPayPreviewFormula');
+  const btn = document.getElementById('btnExecuteIcihPayment');
+  if (!sel || !omzetEl || !spreadEl || !formEl) return;
+
+  const rice = state.riceTypes.find(r => r.id === sel.value);
+  const qty = Math.floor(Number(document.getElementById('icihPayQtyInput')?.value) || 0);
+  const spreadRaw = document.getElementById('icihPaySpreadInput')?.value;
+  const spread = spreadRaw === '' ? DEFAULT_ICIH_SPREAD : Math.max(0, Math.round(Number(spreadRaw) || 0));
+
+  if (!rice) {
+    omzetEl.textContent = 'Rp 0';
+    spreadEl.textContent = 'Rp 0';
+    formEl.textContent = 'Pilih jenis beras di Warung Icih/Empud';
+    if (btn) btn.disabled = true;
+    return;
+  }
+
+  const curIcih = Number(rice.stockBagsIcih) || 0;
+  const costBag = Math.round(Number(rice.costPerBag) || 0);
+  const priceBag = costBag + spread;
+  const totalOmzet = Math.max(0, qty) * priceBag;
+  const totalSpread = Math.max(0, qty) * spread;
+  const insufficient = qty < 1 || curIcih < qty;
+
+  omzetEl.textContent = formatRp(totalOmzet);
+  spreadEl.textContent = '+' + formatRp(totalSpread);
+
+  if (curIcih < qty) {
+    formEl.style.color = 'var(--danger)';
+    formEl.textContent = `⚠️ Stok ${rice.name} di Warung Icih hanya ${formatNum(curIcih)} Krg (belum ada stok yang dipindah).`;
+  } else {
+    formEl.style.color = 'var(--text-soft)';
+    formEl.innerHTML = `Stok Warung Icih: <b>${formatNum(curIcih)} → ${formatNum(round2(curIcih - qty))} Krg</b> • Setoran: Modal ${formatRp(costBag)} + Spread ${formatRp(spread)} = <b>${formatRp(priceBag)}/Krg</b>`;
+  }
+  if (btn) {
+    btn.disabled = insufficient;
+    btn.style.opacity = insufficient ? '0.55' : '1';
+  }
+}
+
+async function executeIcihPayment() {
+  if (!isOwnerUser()) {
+    showToast('🔒 Terima pembayaran Warung Icih khusus Owner Toko');
+    return;
+  }
+  const riceId = document.getElementById('icihPayRiceSelect')?.value || '';
+  const rice = state.riceTypes.find(r => r.id === riceId);
+  if (!rice) {
+    showToast('Pilih jenis beras terlebih dahulu!');
+    return;
+  }
+  const bags = Math.floor(Number(document.getElementById('icihPayQtyInput')?.value) || 0);
+  if (!Number.isInteger(bags) || bags < 1) {
+    showToast('Jumlah karung dibayar minimal 1 karung!');
+    return;
+  }
+  if ((rice.stockBagsIcih || 0) < bags) {
+    showToast(`Stok ${rice.name} di Warung Icih tidak cukup (tersedia ${formatNum(rice.stockBagsIcih || 0)} Krg)!`);
+    return;
+  }
+
+  const spreadRaw = document.getElementById('icihPaySpreadInput')?.value;
+  const spreadPerBag = spreadRaw === '' ? DEFAULT_ICIH_SPREAD : Math.max(0, Math.round(Number(spreadRaw) || 0));
+  const date = document.getElementById('icihPayDateInput')?.value || activeDate || getLocalDateStr();
+  const note = (document.getElementById('icihPayNoteInput')?.value || '').trim();
+  const paymentMethod = icihPaymentMethod === 'transfer' ? 'transfer' : 'tunai';
+  const payload = {
+    riceId: rice.id,
+    bags,
+    spreadPerBag,
+    paymentMethod,
+    date,
+    timestamp: getLocalTimeStr(),
+    note
+  };
+
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/icih/payment', { method: 'POST', body: JSON.stringify(payload) });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menyimpan pembayaran Warung Icih: ' + err.message);
+      return;
+    }
+  } else {
+    const costPerBag = Math.round(Number(rice.costPerBag) || 0);
+    const pricePerBag = costPerBag + spreadPerBag;
+    const totalOmzet = Math.round(bags * pricePerBag);
+    const totalCost = Math.round(bags * costPerBag);
+    const totalSpread = totalOmzet - totalCost;
+    const nowTs = Date.now();
+    const paymentId = 'ICH-' + nowTs;
+    const saleId = 'TRX-' + (nowTs + 1);
+
+    rice.stockBagsIcih = Math.max(0, round2((rice.stockBagsIcih || 0) - bags));
+
+    const saleTx = {
+      id: saleId,
+      date,
+      timestamp: payload.timestamp,
+      source: 'warung_icih',
+      linkedIcihPaymentId: paymentId,
+      paymentMethod,
+      customerName: 'Warung Icih/Empud',
+      cashierName: currentUser ? currentUser.username : '',
+      cashierRole: currentUser ? currentUser.role : '',
+      items: [{
+        riceId: rice.id,
+        tierId: null,
+        riceName: `${rice.name} (Warung Icih)`,
+        mode: 'karung',
+        qty: bags,
+        unit: 'Karung',
+        pricePerUnit: pricePerBag,
+        costPerUnit: costPerBag,
+        subtotal: totalOmzet,
+        totalCost,
+        profit: totalSpread
+      }],
+      total: totalOmzet,
+      totalCost,
+      totalProfit: totalSpread,
+      cashReceived: totalOmzet,
+      change: 0,
+      note
+    };
+
+    state.sales.unshift(saleTx);
+    if (!Array.isArray(state.icihPayments)) state.icihPayments = [];
+    state.icihPayments.unshift({
+      id: paymentId,
+      date,
+      timestamp: payload.timestamp,
+      riceId: rice.id,
+      riceName: rice.name,
+      bags,
+      costPerBag,
+      spreadPerBag,
+      pricePerBag,
+      totalOmzet,
+      totalCost,
+      totalSpread,
+      paymentMethod,
+      note,
+      cashierName: currentUser ? currentUser.username : '',
+      linkedSaleId: saleId,
+      stockIcihAfter: rice.stockBagsIcih
+    });
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  document.getElementById('icihPayQtyInput').value = 1;
+  document.getElementById('icihPayNoteInput').value = '';
+  showToast(`💰 Pembayaran ${formatNum(bags)} Krg dari Warung Icih dicatat (+Spread ${formatRp(bags * spreadPerBag)})!`);
+}
+
+function renderIcihPaymentList() {
+  const container = document.getElementById('icihPaymentList');
+  const badge = document.getElementById('icihPaymentCountBadge');
+  if (!container) return;
+  const list = (state.icihPayments || []).slice(0, 15);
+  if (badge) badge.textContent = `${(state.icihPayments || []).length} kali`;
+  if (list.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:12px;font-size:13px;">Belum ada pembayaran diterima dari Warung Icih/Empud.</div>';
+    return;
+  }
+  container.innerHTML = list.map(p => `
+    <div class="item-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:9px 11px;background:var(--surface);">
+      <div>
+        <div class="item-title" style="font-size:14.5px;">
+          💰 ${formatNum(p.bags)} Krg ${escapeHtml(p.riceName)}
+          <span class="badge ${p.paymentMethod === 'transfer' ? 'badge-info' : 'badge-brand'}">${p.paymentMethod === 'transfer' ? 'Transfer' : 'Tunai'}</span>
+        </div>
+        <div class="item-sub" style="font-size:12.5px;">
+          ${escapeHtml(p.date || '')} • ${escapeHtml(p.timestamp || '')} • Omset <b>${formatRp(p.totalOmzet)}</b> • Spread <b style="color:var(--accent-dark);">+${formatRp(p.totalSpread)}</b>${p.note ? ` • ${escapeHtml(p.note)}` : ''}
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;padding-top:5px;border-top:1px dashed var(--border);">
+        <button type="button" onclick="deleteIcihPayment('${escapeHtml(p.id)}')" class="btn btn-danger-soft btn-xs">🗑️ Batalkan</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function deleteIcihPayment(id) {
+  if (!confirm('Batalkan pembayaran Warung Icih ini? Stok akan dikembalikan ke Warung Icih/Empud & omset penjualan terkait dihapus.')) return;
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/icih/payment/' + encodeURIComponent(id), { method: 'DELETE' });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal membatalkan pembayaran: ' + err.message);
+      return;
+    }
+  } else {
+    const p = (state.icihPayments || []).find(x => x.id === id);
+    if (p) {
+      const rice = state.riceTypes.find(r => r.id === p.riceId || r.name === p.riceName);
+      if (rice) rice.stockBagsIcih = round2((rice.stockBagsIcih || 0) + (Number(p.bags) || 0));
+      if (p.linkedSaleId) state.sales = state.sales.filter(s => s.id !== p.linkedSaleId);
+    }
+    state.icihPayments = (state.icihPayments || []).filter(x => x.id !== id);
+    saveLocalCache();
+    refreshAllViews();
+  }
+  showToast('Pembayaran Warung Icih dibatalkan & stok dikembalikan');
+}
+
+// =============================================================================
 // DAFTAR KOTAK TIPE HARGA ECERAN & MODAL CRUD
 // =============================================================================
 function renderRetailTierList() {
@@ -3477,7 +3931,11 @@ function renderRetailTierList() {
   const elTotalVal = document.getElementById('stokSumTotalVal');
   const owner = isOwnerUser();
   if (elBags) elBags.textContent = `${formatNum(snap.totalBags)} Karung`;
-  if (elBagsVal) elBagsVal.textContent = owner ? `Nilai Beli: ${formatRp(snap.totalBagsValue)}` : 'Karung utuh di gudang';
+  if (elBagsVal) {
+    elBagsVal.textContent = owner
+      ? `Girang: ${formatNum(snap.totalBagsGirang)} • Icih: ${formatNum(snap.totalBagsIcih)} | Beli: ${formatRp(snap.totalBagsValue)}`
+      : `🏠 Girang: ${formatNum(snap.totalBagsGirang)} Krg • 🏪 Icih: ${formatNum(snap.totalBagsIcih)} Krg`;
+  }
   if (elLiters) elLiters.textContent = `${formatNum(snap.totalLiters)} Liter`;
   if (elRetailVal) elRetailVal.textContent = owner ? `Nilai Jual: ${formatRp(snap.totalRetailValue)}` : 'Total isi kotak eceran';
   if (elTotalVal) elTotalVal.textContent = formatRp(snap.totalStockValue);
@@ -3641,8 +4099,8 @@ function renderRiceList() {
   const owner = isOwnerUser();
   if (valSub) {
     valSub.textContent = owner
-      ? `Total ${formatNum(snap.totalBags)} Karung Utuh • Nilai Beli: ${formatRp(snap.totalBagsValue)}`
-      : `Total ${formatNum(snap.totalBags)} Karung Utuh di Gudang`;
+      ? `Total ${formatNum(snap.totalBags)} Krg (Girang: ${formatNum(snap.totalBagsGirang)} • Icih: ${formatNum(snap.totalBagsIcih)}) • Nilai Beli: ${formatRp(snap.totalBagsValue)}`
+      : `Total ${formatNum(snap.totalBags)} Krg (🏠 Girang: ${formatNum(snap.totalBagsGirang)} • 🏪 Icih: ${formatNum(snap.totalBagsIcih)})`;
   }
 
   if (state.riceTypes.length === 0) {
@@ -3655,18 +4113,22 @@ function renderRiceList() {
     const litBag = getLitersPerBag(r);
     const costL = getCostPerLiter(r);
     const costKg = getCostPerKg(r);
-    const bagsVal = Math.round((Number(r.stockBags) || 0) * (Number(r.costPerBag) || 0));
-    const isLowBag = (r.stockBags || 0) <= 1;
-    const canOpen = (r.stockBags || 0) >= 1;
+    const bagsGirang = Number(r.stockBags) || 0;
+    const bagsIcih = Number(r.stockBagsIcih) || 0;
+    const bagsTotal = round2(bagsGirang + bagsIcih);
+    const bagsVal = Math.round(bagsTotal * (Number(r.costPerBag) || 0));
+    const isLowBag = bagsGirang <= 1;
+    const canOpen = bagsGirang >= 1;
     return `
       <div class="rice-card ${isLowBag ? 'low-stock' : ''}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
           <div>
             <div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               ${escapeHtml(r.name)}
-              ${isLowBag ? '<span class="badge badge-danger">Karung Utuh Tipis</span>' : ''}
+              ${isLowBag ? '<span class="badge badge-danger">Girang Tipis</span>' : ''}
+              ${bagsIcih > 0 ? `<span class="badge badge-info">🏪 Icih: ${formatNum(bagsIcih)} Krg</span>` : ''}
             </div>
-            <div style="font-size:12px;color:var(--text-muted);font-weight:600;">1 Karung (${formatNum(kgBag)} kg) → <b>${formatNum(litBag)} Liter</b>${owner ? ` • Modal ≈ <b>${formatRp(costL)}/L</b> (${formatRp(costKg)}/kg)` : ''}</div>
+            <div style="font-size:12.5px;color:var(--text-muted);font-weight:600;">1 Karung (${formatNum(kgBag)} kg) → <b>${formatNum(litBag)} Liter</b>${owner ? ` • Modal ≈ <b>${formatRp(costL)}/L</b> (${formatRp(costKg)}/kg)` : ''}</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" onclick="performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung dari daftar stok')" ${canOpen ? '' : 'disabled style="opacity:0.45;"'} class="btn btn-amber-soft btn-xs">✂️ Buka 1 Krg</button>
@@ -3676,14 +4138,15 @@ function renderRiceList() {
         </div>
         <div class="rice-metrics">
           <div class="rice-metric">
-            <div class="meta-label">Stok Karung Utuh</div>
-            <div style="font-weight:800;color:var(--brand-dark);font-size:15px;">${formatNum(r.stockBags)} Karung</div>
-            ${owner ? `<div style="font-size:11px;font-weight:700;color:var(--text-muted);">Nilai Beli: ${formatRp(bagsVal)}</div>` : `<div style="font-size:11px;font-weight:700;color:var(--text-muted);">≈ ${formatNum(round2((r.stockBags || 0) * litBag))} Liter</div>`}
+            <div class="meta-label">Stok 2 Warung (${formatNum(bagsTotal)} Krg)</div>
+            <div style="font-weight:800;color:var(--brand-dark);font-size:14.5px;">🏠 Girang: ${formatNum(bagsGirang)} Krg</div>
+            <div style="font-weight:800;color:#0369a1;font-size:13.5px;">🏪 Icih/Empud: ${formatNum(bagsIcih)} Krg</div>
+            ${owner ? `<div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-top:2px;">Nilai Beli Total: ${formatRp(bagsVal)}</div>` : ''}
           </div>
           <div class="rice-metric brand">
             <div class="meta-label" style="color:var(--brand-dark);">Jual Grosir / Karung</div>
-            <div style="font-weight:800;color:var(--brand);font-size:15px;">${formatRp(r.sellPerBag)}</div>
-            ${owner ? `<div style="font-size:11px;font-weight:700;color:var(--brand-dark);">Beli ${formatRp(r.costPerBag)} • Laba +${formatRp(r.sellPerBag - r.costPerBag)}</div>` : '<div style="font-size:11px;font-weight:700;color:var(--brand-dark);">Harga Jual Per Karung</div>'}
+            <div style="font-weight:800;color:var(--brand);font-size:15.5px;">${formatRp(r.sellPerBag)}</div>
+            ${owner ? `<div style="font-size:11.5px;font-weight:700;color:var(--brand-dark);">Beli ${formatRp(r.costPerBag)} • Laba +${formatRp(r.sellPerBag - r.costPerBag)}</div>` : '<div style="font-size:11.5px;font-weight:700;color:var(--brand-dark);">Harga Jual Per Karung</div>'}
           </div>
         </div>
       </div>
@@ -3745,7 +4208,9 @@ function openRiceModal(id = null) {
     document.getElementById('mRiceConv').value = litBag;
     document.getElementById('mRiceCostBag').value = r.costPerBag;
     document.getElementById('mRiceSellBag').value = r.sellPerBag;
-    document.getElementById('mRiceStockBags').value = r.stockBags;
+    document.getElementById('mRiceStockBags').value = r.stockBags || 0;
+    const icihEl = document.getElementById('mRiceStockBagsIcih');
+    if (icihEl) icihEl.value = r.stockBagsIcih || 0;
   } else {
     document.getElementById('riceModalTitle').textContent = 'Tambah Jenis Beras Karungan';
     document.getElementById('mRiceName').value = '';
@@ -3755,6 +4220,8 @@ function openRiceModal(id = null) {
     document.getElementById('mRiceCostBag').value = '';
     document.getElementById('mRiceSellBag').value = '';
     document.getElementById('mRiceStockBags').value = 0;
+    const icihEl = document.getElementById('mRiceStockBagsIcih');
+    if (icihEl) icihEl.value = 0;
   }
   const delBtn = document.getElementById('btnDeleteRiceInModal');
   if (delBtn) delBtn.classList.toggle('hidden', !id);
@@ -3827,13 +4294,14 @@ async function saveRiceType() {
   const costPerBag = Math.max(0, Math.round(parseFloat(document.getElementById('mRiceCostBag').value) || 0));
   const sellPerBag = Math.max(0, Math.round(parseFloat(document.getElementById('mRiceSellBag').value) || 0));
   const stockBags = Math.max(0, round2(parseFloat(document.getElementById('mRiceStockBags').value) || 0));
+  const stockBagsIcih = Math.max(0, round2(parseFloat(document.getElementById('mRiceStockBagsIcih')?.value) || 0));
 
   if (!name) {
     showToast('Nama jenis beras wajib diisi!');
     return;
   }
 
-  const payload = { name, kgPerBag, litersPerKg, litersPerBag: conv, costPerBag, sellPerBag, stockBags };
+  const payload = { name, kgPerBag, litersPerKg, litersPerBag: conv, costPerBag, sellPerBag, stockBags, stockBagsIcih };
 
   if (isServerOnline) {
     try {
@@ -4266,7 +4734,7 @@ function renderHistoryList() {
         <div class="item-row" style="flex-direction:column;align-items:stretch;gap:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="font-size:12px;font-weight:700;color:var(--text-muted);">
-              ${tx.date} • ${tx.timestamp} ${payBadge} ${tx.cashierName ? '<span class="badge badge-slate">👤 ' + escapeHtml(tx.cashierName) + '</span>' : ''} ${tx.customerName ? '• <b>' + escapeHtml(tx.customerName) + '</b>' : ''}
+              ${tx.date} • ${tx.timestamp} ${payBadge} ${tx.source === 'warung_icih' ? '<span class="badge badge-info">🏪 Warung Icih</span>' : ''} ${tx.cashierName ? '<span class="badge badge-slate">👤 ' + escapeHtml(tx.cashierName) + '</span>' : ''} ${tx.customerName ? '• <b>' + escapeHtml(tx.customerName) + '</b>' : ''}
             </div>
             <div style="display:flex;gap:6px;">
               <button type="button" onclick="openReceiptForTx('${escapeHtml(tx.id)}')" class="btn btn-soft btn-xs">Struk</button>
@@ -4382,12 +4850,21 @@ async function deleteSale(id) {
       tx.items.forEach(item => {
         if (item.mode === 'karung') {
           const rice = state.riceTypes.find(r => r.id === item.riceId);
-          if (rice) rice.stockBags = round2((rice.stockBags || 0) + item.qty);
+          if (rice) {
+            if (tx.source === 'warung_icih') {
+              rice.stockBagsIcih = round2((rice.stockBagsIcih || 0) + item.qty);
+            } else {
+              rice.stockBags = round2((rice.stockBags || 0) + item.qty);
+            }
+          }
         } else {
           const tier = (state.retailTiers || []).find(t => t.id === (item.tierId || item.riceId));
           if (tier) tier.stockLiters = round2((tier.stockLiters || 0) + item.qty);
         }
       });
+    }
+    if (tx && tx.source === 'warung_icih') {
+      state.icihPayments = (state.icihPayments || []).filter(p => p.linkedSaleId !== id && p.id !== tx.linkedIcihPaymentId);
     }
     state.sales = state.sales.filter(s => s.id !== id);
     saveLocalCache();
