@@ -1453,7 +1453,7 @@ body {
       <button type="submit" id="btnLoginSubmit" class="btn btn-brand btn-block" style="font-size:16px;">🔐 MASUK APLIKASI</button>
 
       <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);text-align:center;font-size:11.5px;color:var(--text-muted);font-weight:600;line-height:1.5;">
-        Masuk sebagai <b>Kasir</b> (Kasir, Kas Keluar & Buka Karung)<br/>atau <b>Owner Toko</b> (Akses Semua Menu).
+        Masuk sebagai <b>Kasir</b> (Kasir, Kas Keluar, Buka Karung & Pindah Warung Icih)<br/>atau <b>Owner Toko</b> (Akses Semua Menu).
       </div>
     </form>
   </div>
@@ -1565,9 +1565,12 @@ body {
         <div class="stack">
           <!-- RINGKASAN SISA STOK FISIK 2 WARUNG (TAMPIL DI AKUN KASIR & OWNER) -->
           <div id="kasirPhysicalStockCard" class="card" style="padding:12px 14px;border:1.5px solid #86efac;background:linear-gradient(180deg,#f0fdf4 0%,#ffffff 100%);">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
               <span style="font-size:14.5px;font-weight:800;color:var(--brand-darker);">📦 Sisa Stok Fisik (2 Warung)</span>
-              <button type="button" onclick="switchTab('stok')" class="btn btn-amber-soft btn-xs">✂️ Buka / Pindah</button>
+              <div style="display:flex;gap:5px;">
+                <button type="button" onclick="jumpToStokSection('openBagCard')" class="btn btn-amber-soft btn-xs">✂️ Buka Karung</button>
+                <button type="button" onclick="jumpToStokSection('icihWarungCard')" class="btn btn-brand-soft btn-xs">🏪 Pindah Icih</button>
+              </div>
             </div>
             <div class="grid-2" style="gap:8px;">
               <div style="background:var(--surface);border:1.5px solid #bbf7d0;border-radius:11px;padding:9px 11px;">
@@ -2037,8 +2040,14 @@ body {
           <button onclick="savePurchase()" class="btn btn-brand btn-block">💾 Simpan Pembelian (Tambah Karung Utuh)</button>
         </div>
 
-        <!-- Kanan: Buka Karung & Mix ke Kotak Eceran + Daftar Kotak Eceran + Daftar Karungan -->
+        <!-- Kanan: Buka Karung & Mix ke Kotak Eceran + Pindah Warung Icih + Daftar Kotak Eceran + Daftar Karungan -->
         <div class="stack">
+          <!-- PINTASAN CEPAT TAB STOK (TAMPIL UNTUK KASIR & OWNER) -->
+          <div class="grid-2" style="gap:8px;">
+            <button type="button" onclick="jumpToStokSection('openBagCard')" class="btn btn-amber-soft btn-sm">✂️ Buka Karung Ecer</button>
+            <button type="button" onclick="jumpToStokSection('icihWarungCard')" class="btn btn-brand-soft btn-sm">🏪 Pindah Warung Icih</button>
+          </div>
+
           <!-- FITUR BUKA KARUNG & MIX KE KOTAK TIPE HARGA ECERAN -->
           <div id="openBagCard" class="card" style="border:2px solid #f59e0b;background:linear-gradient(180deg, #fffbeb 0%, #ffffff 28%);">
             <div class="card-header">
@@ -2136,7 +2145,7 @@ body {
                 <h3 class="card-title" style="color:#075985;">🏪 Pindah & Stok Warung Icih / Empud</h3>
                 <p class="card-sub">Kelola stok karung utuh di 2 warung (Warung Girang & Warung Icih/Empud)</p>
               </div>
-              <span class="badge badge-info">Spread Rp 5rb/Krg</span>
+              <span id="icihHeaderBadge" class="badge badge-info">Spread Rp 5rb/Krg</span>
             </div>
 
             <!-- RINGKASAN SISA STOK KARUNG DI 2 WARUNG -->
@@ -3531,13 +3540,13 @@ function applyRoleUI() {
     roleEl.className = owner ? 'role-pill-owner' : 'role-pill-kasir';
   }
 
-  // Navigasi: Kasir akses Kasir, Kas Keluar & Buka Karung; Owner akses semua menu
+  // Navigasi: Kasir akses Kasir, Kas Keluar, Buka Karung & Pindah Warung Icih; Owner akses semua menu
   document.getElementById('bnav-stok')?.classList.remove('hidden');
   document.getElementById('dnav-stok')?.classList.remove('hidden');
   const bnavStokLabel = document.getElementById('bnavStokLabel');
-  if (bnavStokLabel) bnavStokLabel.textContent = owner ? 'Beli & Stok' : 'Buka Karung';
+  if (bnavStokLabel) bnavStokLabel.textContent = owner ? 'Beli & Stok' : 'Stok & Icih';
   const dnavStok = document.getElementById('dnav-stok');
-  if (dnavStok) dnavStok.textContent = owner ? '📦 Beli Supplier & Stok' : '✂️ Buka Karung';
+  if (dnavStok) dnavStok.textContent = owner ? '📦 Beli Supplier & Stok' : '🏪 Buka Karung & Icih';
   document.getElementById('bnav-laporan')?.classList.toggle('hidden', !owner);
   document.getElementById('dnav-laporan')?.classList.toggle('hidden', !owner);
 
@@ -3562,7 +3571,10 @@ function applyRoleUI() {
     stokKpi.classList.toggle('kpi-grid-3', owner);
   }
   document.getElementById('stokSumTotalCard')?.classList.toggle('hidden', !owner);
+  document.getElementById('icihWarungCard')?.classList.remove('hidden');
   document.getElementById('icihPaymentSection')?.classList.toggle('hidden', !owner);
+  const icihBadge = document.getElementById('icihHeaderBadge');
+  if (icihBadge) icihBadge.textContent = owner ? 'Spread Rp 5rb/Krg' : '2 Warung';
   document.getElementById('btnAddTier')?.classList.toggle('hidden', !owner);
   document.getElementById('btnAddRice')?.classList.toggle('hidden', !owner);
 
@@ -3583,8 +3595,8 @@ async function openAccountModal() {
   const info = document.getElementById('accModalAccessInfo');
   if (info) {
     info.textContent = owner
-      ? 'Akses penuh semua menu: Kasir, Kas Keluar, Beli & Stok, Rekap & Laba, Backup, dan Kelola Akun.'
-      : 'Akses Kasir: Kasir Penjualan, Kas Keluar (catat & edit), dan Buka Karung ke Kotak Eceran.';
+      ? 'Akses penuh semua menu: Kasir, Kas Keluar, Beli & Stok, Pindah & Pembayaran Warung Icih, Rekap & Laba, Backup, dan Kelola Akun.'
+      : 'Akses Kasir: Kasir Penjualan, Kas Keluar (catat & edit), Buka Karung Eceran, dan Pindah Stok Karung ke Warung Icih/Empud.';
   }
   document.getElementById('accOldPw').value = '';
   document.getElementById('accNewPw').value = '';
@@ -4569,6 +4581,14 @@ function renderKasirRetailTiers() {
       </button>
     `;
   }).join('');
+}
+
+function jumpToStokSection(sectionId) {
+  switchTab('stok');
+  const el = document.getElementById(sectionId);
+  if (el) {
+    setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 70);
+  }
 }
 
 function jumpToOpenBagForSelectedTier() {

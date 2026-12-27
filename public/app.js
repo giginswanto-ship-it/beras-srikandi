@@ -592,13 +592,13 @@ function applyRoleUI() {
     roleEl.className = owner ? 'role-pill-owner' : 'role-pill-kasir';
   }
 
-  // Navigasi: Kasir akses Kasir, Kas Keluar & Buka Karung; Owner akses semua menu
+  // Navigasi: Kasir akses Kasir, Kas Keluar, Buka Karung & Pindah Warung Icih; Owner akses semua menu
   document.getElementById('bnav-stok')?.classList.remove('hidden');
   document.getElementById('dnav-stok')?.classList.remove('hidden');
   const bnavStokLabel = document.getElementById('bnavStokLabel');
-  if (bnavStokLabel) bnavStokLabel.textContent = owner ? 'Beli & Stok' : 'Buka Karung';
+  if (bnavStokLabel) bnavStokLabel.textContent = owner ? 'Beli & Stok' : 'Stok & Icih';
   const dnavStok = document.getElementById('dnav-stok');
-  if (dnavStok) dnavStok.textContent = owner ? '📦 Beli Supplier & Stok' : '✂️ Buka Karung';
+  if (dnavStok) dnavStok.textContent = owner ? '📦 Beli Supplier & Stok' : '🏪 Buka Karung & Icih';
   document.getElementById('bnav-laporan')?.classList.toggle('hidden', !owner);
   document.getElementById('dnav-laporan')?.classList.toggle('hidden', !owner);
 
@@ -623,7 +623,10 @@ function applyRoleUI() {
     stokKpi.classList.toggle('kpi-grid-3', owner);
   }
   document.getElementById('stokSumTotalCard')?.classList.toggle('hidden', !owner);
+  document.getElementById('icihWarungCard')?.classList.remove('hidden');
   document.getElementById('icihPaymentSection')?.classList.toggle('hidden', !owner);
+  const icihBadge = document.getElementById('icihHeaderBadge');
+  if (icihBadge) icihBadge.textContent = owner ? 'Spread Rp 5rb/Krg' : '2 Warung';
   document.getElementById('btnAddTier')?.classList.toggle('hidden', !owner);
   document.getElementById('btnAddRice')?.classList.toggle('hidden', !owner);
 
@@ -644,8 +647,8 @@ async function openAccountModal() {
   const info = document.getElementById('accModalAccessInfo');
   if (info) {
     info.textContent = owner
-      ? 'Akses penuh semua menu: Kasir, Kas Keluar, Beli & Stok, Rekap & Laba, Backup, dan Kelola Akun.'
-      : 'Akses Kasir: Kasir Penjualan, Kas Keluar (catat & edit), dan Buka Karung ke Kotak Eceran.';
+      ? 'Akses penuh semua menu: Kasir, Kas Keluar, Beli & Stok, Pindah & Pembayaran Warung Icih, Rekap & Laba, Backup, dan Kelola Akun.'
+      : 'Akses Kasir: Kasir Penjualan, Kas Keluar (catat & edit), Buka Karung Eceran, dan Pindah Stok Karung ke Warung Icih/Empud.';
   }
   document.getElementById('accOldPw').value = '';
   document.getElementById('accNewPw').value = '';
@@ -1630,6 +1633,14 @@ function renderKasirRetailTiers() {
       </button>
     `;
   }).join('');
+}
+
+function jumpToStokSection(sectionId) {
+  switchTab('stok');
+  const el = document.getElementById(sectionId);
+  if (el) {
+    setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 70);
+  }
 }
 
 function jumpToOpenBagForSelectedTier() {
