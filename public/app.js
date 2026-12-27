@@ -185,6 +185,7 @@ let paymentMethod = 'tunai';
 let cart = [];
 let selectedExpenseCat = 'operasional';
 let editExpenseCat = 'operasional';
+let buyPaymentSource = 'owner_bank'; // 'owner_bank' | 'cash_drawer'
 let activeDate = getLocalDateStr();
 let kasDate = activeDate;
 let reportMode = 'daily'; // 'daily' | 'range' | '7days' | 'month' | 'all'
@@ -588,19 +589,27 @@ function applyRoleUI() {
   document.getElementById('bnav-laporan')?.classList.toggle('hidden', !owner);
   document.getElementById('dnav-laporan')?.classList.toggle('hidden', !owner);
 
-  // Header pulse: sembunyikan Laba & Nilai Stok Rp dari Kasir
+  // Header pulse: sembunyikan Laba & Nilai Stok Rp dari Kasir (Sisa Stok Fisik Karung & Liter tetap tampil di kedua akun)
   document.getElementById('pulseProfitItem')?.classList.toggle('hidden', !owner);
-  document.getElementById('pulseStockItem')?.classList.toggle('hidden', !owner);
+  document.getElementById('pulseStockItem')?.classList.remove('hidden');
+  document.getElementById('pulseStockVal')?.classList.toggle('hidden', !owner);
+  const pulseStockLbl = document.getElementById('pulseStockLabel');
+  if (pulseStockLbl) pulseStockLbl.textContent = owner ? 'Sisa Stok Fisik & Nilai' : 'Sisa Stok Fisik';
 
-  // Tab Kasir: sembunyikan Laba Kotor Item dari Kasir (tombol Buka Karung tetap tampil untuk Kasir & Owner)
+  // Tab Kasir: sembunyikan Laba Kotor Item dari Kasir (tombol Buka Karung & Sisa Stok Fisik tampil untuk Kasir & Owner)
   document.getElementById('kasirItemProfitWrap')?.classList.toggle('hidden', !owner);
 
   // Tab Kas Keluar: sembunyikan Perkiraan Laba Harian dari Kasir
   document.getElementById('kasProfitBanner')?.classList.toggle('hidden', !owner);
 
-  // Tab Stok: Belanja Supplier, Nilai Stok Rp, & Tambah/Edit Master khusus Owner; Buka Karung terbuka untuk Kasir & Owner
+  // Tab Stok: Belanja Supplier, Nilai Stok Rp, & Tambah/Edit Master khusus Owner; Sisa Stok Fisik & Buka Karung terbuka untuk Kasir & Owner
   document.getElementById('buySupplierCard')?.classList.toggle('hidden', !owner);
-  document.getElementById('stokKpiValuation')?.classList.toggle('hidden', !owner);
+  const stokKpi = document.getElementById('stokKpiValuation');
+  if (stokKpi) {
+    stokKpi.classList.remove('hidden');
+    stokKpi.classList.toggle('kpi-grid-3', owner);
+  }
+  document.getElementById('stokSumTotalCard')?.classList.toggle('hidden', !owner);
   document.getElementById('btnAddTier')?.classList.toggle('hidden', !owner);
   document.getElementById('btnAddRice')?.classList.toggle('hidden', !owner);
 
@@ -1421,10 +1430,23 @@ function renderHeaderPulse() {
   netEl.className = 'pulse-val ' + (dayRecap.estimatedNetProfit < 0 ? 'rose' : 'amber');
   document.getElementById('pulseDrawer').textContent = formatRp(dayRecap.estimatedDrawerCash);
 
+  const liveSnap = buildStockSnapshot(state.riceTypes, state.retailTiers);
   const stockValEl = document.getElementById('pulseStockVal');
   const stockQtyEl = document.getElementById('pulseStockQty');
-  if (stockValEl) stockValEl.textContent = formatRp(stockSnap.totalStockValue);
-  if (stockQtyEl) stockQtyEl.textContent = `${formatNum(stockSnap.totalBags)} Krg • ${formatNum(stockSnap.totalLiters)} L`;
+  if (stockValEl) stockValEl.textContent = `Nilai: ${formatRp(stockSnap.totalStockValue)}`;
+  if (stockQtyEl) stockQtyEl.textContent = `${formatNum(liveSnap.totalBags)} Karung • ${formatNum(liveSnap.totalLiters)} Liter`;
+
+  // Perbarui kartu Sisa Stok Fisik di Tab Kasir (tampil untuk Kasir & Owner)
+  const kBags = document.getElementById('kasirPhysBags');
+  const kBagsSub = document.getElementById('kasirPhysBagsSub');
+  const kLiters = document.getElementById('kasirPhysLiters');
+  const kLitersSub = document.getElementById('kasirPhysLitersSub');
+  const readyRiceCount = (state.riceTypes || []).filter(r => (Number(r.stockBags) || 0) > 0).length;
+  const readyTierCount = (state.retailTiers || []).filter(t => (Number(t.stockLiters) || 0) > 0).length;
+  if (kBags) kBags.textContent = `${formatNum(liveSnap.totalBags)} Karung`;
+  if (kBagsSub) kBagsSub.textContent = `${readyRiceCount} dari ${(state.riceTypes || []).length} jenis tersedia`;
+  if (kLiters) kLiters.textContent = `${formatNum(liveSnap.totalLiters)} Liter`;
+  if (kLitersSub) kLitersSub.textContent = `${readyTierCount} dari ${(state.retailTiers || []).length} kotak terisi`;
 }
 
 function switchTab(tab) {
@@ -1551,13 +1573,13 @@ function renderKasirRetailTiers() {
       ? 'border:2px solid #d97706;background:#fffbeb;box-shadow:0 3px 10px rgba(217,119,6,0.16);'
       : 'border:1.5px solid var(--border-strong);background:var(--surface);';
     return `
-      <button type="button" onclick="selectRetailTier('${escapeHtml(t.id)}')" style="${borderStyle}border-radius:12px;padding:10px;text-align:left;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;gap:3px;">
+      <button type="button" onclick="selectRetailTier('${escapeHtml(t.id)}')" style="${borderStyle}border-radius:12px;padding:11px;text-align:left;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;gap:4px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-          <span style="font-size:16px;font-weight:800;color:#b45309;">${formatRp(t.pricePerLiter)}<span style="font-size:11px;font-weight:700;">/L</span></span>
-          <span class="badge ${isLow ? 'badge-danger' : 'badge-brand'}" style="font-size:10px;padding:2px 6px;">${sellableL} L</span>
+          <span style="font-size:17.5px;font-weight:800;color:#b45309;">${formatRp(t.pricePerLiter)}<span style="font-size:12px;font-weight:700;">/L</span></span>
+          <span class="badge ${isLow ? 'badge-danger' : 'badge-brand'}" style="font-size:12px;padding:3px 7px;">${sellableL} L</span>
         </div>
-        <div style="font-size:12px;font-weight:800;color:var(--text);line-height:1.2;">${escapeHtml(t.name)}</div>
-        <div style="font-size:10.5px;color:var(--text-muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.mixNotes || 'Kotak Eceran')}</div>
+        <div style="font-size:13.5px;font-weight:800;color:var(--text);line-height:1.25;">${escapeHtml(t.name)}</div>
+        <div style="font-size:12px;color:var(--text-muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.mixNotes || 'Kotak Eceran')}</div>
       </button>
     `;
   }).join('');
@@ -2722,6 +2744,34 @@ function updateBuyCalc() {
   document.getElementById('calcProfitBag').textContent = `Laba: ${formatRp(profitBag)}/Krg`;
 }
 
+function setBuyPaymentSource(src) {
+  buyPaymentSource = src === 'cash_drawer' ? 'cash_drawer' : 'owner_bank';
+  const isCash = buyPaymentSource === 'cash_drawer';
+  const btnBank = document.getElementById('buyPayOptBank');
+  const btnCash = document.getElementById('buyPayOptCash');
+  const badge = document.getElementById('buyPaySourceBadge');
+  const hint = document.getElementById('buyPaySourceHint');
+  if (btnBank) btnBank.classList.toggle('active', !isCash);
+  if (btnCash) btnCash.classList.toggle('active', isCash);
+  if (badge) {
+    badge.textContent = isCash ? 'Potong Kas Laci' : 'Bukan Kas Laci';
+    badge.className = isCash ? 'badge badge-info' : 'badge badge-brand';
+  }
+  if (hint) {
+    if (isCash) {
+      hint.style.background = 'var(--info-light)';
+      hint.style.borderColor = '#7dd3fc';
+      hint.style.color = '#0c4a6e';
+      hint.innerHTML = '💵 Dibayar memakai <b>Uang Kas Laci</b> — otomatis dicatat ke Kas Keluar (Belanja Stok) untuk mengurangi kas laci tanpa menggandakan HPP.';
+    } else {
+      hint.style.background = 'var(--brand-soft)';
+      hint.style.borderColor = '#bbf7d0';
+      hint.style.color = 'var(--brand-darker)';
+      hint.innerHTML = '🏦 Dibayar dari rekening/uang <b>Owner di Bank</b> — <b>tidak mengurangi</b> Uang Kas Laci warung hari ini.';
+    }
+  }
+}
+
 async function savePurchase() {
   const riceId = document.getElementById('buyRiceSelect').value;
   const newRiceName = (document.getElementById('buyNewRiceNameInput')?.value || '').trim();
@@ -2741,7 +2791,11 @@ async function savePurchase() {
   const pricePerBag = Math.round(parseFloat(document.getElementById('buyPriceBagInput').value) || 0);
   const sellPerBag = Math.round(parseFloat(document.getElementById('buySellBagInput').value) || 0);
   const supplierName = document.getElementById('buySupplierInput').value.trim();
-  const paidFromCash = document.getElementById('buyPaidFromCash').checked;
+  const paymentSource = buyPaymentSource === 'cash_drawer' ? 'cash_drawer' : 'owner_bank';
+  const paidFromCash = paymentSource === 'cash_drawer';
+  const paymentSourceLabel = paidFromCash
+    ? 'Uang Kas Laci Warung'
+    : 'Uang Owner di Bank (Bukan Uang Kas)';
 
   if (bags <= 0 || kgPerBag <= 0 || conv <= 0 || pricePerBag <= 0) {
     showToast('Lengkapi jumlah karung, berat kg & harga beli!');
@@ -2759,6 +2813,8 @@ async function savePurchase() {
     litersPerBag: conv,
     pricePerBag,
     sellPerBag,
+    paymentSource,
+    paymentSourceLabel,
     paidFromCash,
     date: buyDate,
     timestamp: getLocalTimeStr()
@@ -2846,10 +2902,11 @@ async function savePurchase() {
     }
   }
   document.getElementById('buyBagsInput').value = 1;
-  document.getElementById('buyPaidFromCash').checked = false;
+  setBuyPaymentSource('owner_bank');
+  const payNote = paidFromCash ? ' (bayar dari Kas Laci)' : ' (bayar dari Bank Owner)';
   showToast(wasCreated
-    ? `✨ Jenis beras baru "${savedName}" ditambahkan (+${formatNum(bags)} karung)!`
-    : `Stok karung utuh ${savedName} bertambah +${formatNum(bags)} karung!`);
+    ? `✨ Jenis beras baru "${savedName}" ditambahkan (+${formatNum(bags)} karung)${payNote}!`
+    : `Stok karung utuh ${savedName} bertambah +${formatNum(bags)} karung${payNote}!`);
 }
 
 // =============================================================================
@@ -3166,10 +3223,11 @@ function renderRetailTierList() {
   const elLiters = document.getElementById('stokSumLiters');
   const elRetailVal = document.getElementById('stokSumRetailVal');
   const elTotalVal = document.getElementById('stokSumTotalVal');
+  const owner = isOwnerUser();
   if (elBags) elBags.textContent = `${formatNum(snap.totalBags)} Karung`;
-  if (elBagsVal) elBagsVal.textContent = `Nilai Beli: ${formatRp(snap.totalBagsValue)}`;
+  if (elBagsVal) elBagsVal.textContent = owner ? `Nilai Beli: ${formatRp(snap.totalBagsValue)}` : 'Karung utuh di gudang';
   if (elLiters) elLiters.textContent = `${formatNum(snap.totalLiters)} Liter`;
-  if (elRetailVal) elRetailVal.textContent = `Nilai Jual: ${formatRp(snap.totalRetailValue)}`;
+  if (elRetailVal) elRetailVal.textContent = owner ? `Nilai Jual: ${formatRp(snap.totalRetailValue)}` : 'Total isi kotak eceran';
   if (elTotalVal) elTotalVal.textContent = formatRp(snap.totalStockValue);
 
   const tiers = state.retailTiers || [];
@@ -3178,7 +3236,6 @@ function renderRetailTierList() {
     return;
   }
 
-  const owner = isOwnerUser();
   container.innerHTML = tiers.map(t => {
     const val = Math.round((Number(t.stockLiters) || 0) * (Number(t.pricePerLiter) || 0));
     const profitL = (Number(t.pricePerLiter) || 0) - (Number(t.avgCostPerLiter) || 0);
@@ -3975,20 +4032,26 @@ function renderHistoryList() {
     container.innerHTML = '<div class="empty-state">Belum ada riwayat belanja supplier pada periode ini.</div>';
     return;
   }
-  container.innerHTML = purchases.map(p => `
+  container.innerHTML = purchases.map(p => {
+    const isCashPay = p.paymentSource === 'cash_drawer' || Boolean(p.paidFromCash);
+    const paySourceBadge = isCashPay
+      ? '<span class="badge badge-info">💵 Uang Kas Laci</span>'
+      : '<span class="badge badge-brand">🏦 Uang Owner di Bank (Bukan Kas)</span>';
+    return `
     <div class="item-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-size:12px;font-weight:700;color:var(--text-muted);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span style="font-size:13px;font-weight:700;color:var(--text-muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           ${p.date} • ${p.timestamp || ''} ${p.supplierName ? '• ' + escapeHtml(p.supplierName) : ''}
-          ${p.paidFromCash ? '<span class="badge badge-info">Potong Kas Laci</span>' : ''}
+          ${paySourceBadge}
         </span>
         <button type="button" onclick="deletePurchase('${escapeHtml(p.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
       </div>
-      <div style="font-weight:800;font-size:14px;">${escapeHtml(p.riceName)} — ${formatNum(p.bags)} Karung (${formatNum(p.addedLiters)} L)</div>
+      <div style="font-weight:800;font-size:15.5px;">${escapeHtml(p.riceName)} — ${formatNum(p.bags)} Karung (${formatNum(p.addedLiters)} L)</div>
       <div class="item-sub">Beli ${formatRp(p.pricePerBag)}/krg → Modal <b style="color:var(--brand);">${formatRp(p.costPerLiter)}/L</b></div>
-      <div style="font-weight:800;font-size:15px;">Total Belanja: ${formatRp(p.totalBuy)}</div>
+      <div style="font-weight:800;font-size:16.5px;">Total Belanja: ${formatRp(p.totalBuy)}</div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 async function deleteSale(id) {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DUTA BERAS SRIKANDI — Kasir, Kas Harian & Rekap Laba</title>
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body class="is-logged-out">
 
@@ -120,9 +120,9 @@
           <span id="pulseDrawer" class="pulse-val">Rp 0</span>
         </div>
         <div id="pulseStockItem" class="pulse-item pulse-item-stock">
-          <span class="pulse-label">Stok & Perkiraan Nilai</span>
-          <span id="pulseStockVal" class="pulse-val" style="color:#86efac;">Rp 0</span>
-          <span id="pulseStockQty" style="font-size:10.5px;color:#d1fae5;font-weight:700;">0 Krg • 0 L</span>
+          <span id="pulseStockLabel" class="pulse-label">Sisa Stok Fisik</span>
+          <span id="pulseStockQty" class="pulse-val" style="color:#86efac;">0 Karung • 0 Liter</span>
+          <span id="pulseStockVal" style="font-size:12px;color:#fde68a;font-weight:800;">Nilai: Rp 0</span>
         </div>
       </div>
     </div>
@@ -148,6 +148,26 @@
       <div class="grid-split">
         <!-- Kolom Kiri: Pilih Mode & Tambah Item -->
         <div class="stack">
+          <!-- RINGKASAN SISA STOK FISIK (TAMPIL DI AKUN KASIR & OWNER) -->
+          <div id="kasirPhysicalStockCard" class="card" style="padding:12px 14px;border:1.5px solid #86efac;background:linear-gradient(180deg,#f0fdf4 0%,#ffffff 100%);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+              <span style="font-size:14px;font-weight:800;color:var(--brand-darker);">📦 Sisa Stok Fisik Warung</span>
+              <button type="button" onclick="switchTab('stok')" class="btn btn-amber-soft btn-xs">✂️ Buka Karung</button>
+            </div>
+            <div class="grid-2" style="gap:8px;">
+              <div style="background:var(--surface);border:1.5px solid #bbf7d0;border-radius:11px;padding:9px 11px;">
+                <div class="meta-label" style="color:var(--brand-dark);">Stok Karungan</div>
+                <div id="kasirPhysBags" style="font-size:20px;font-weight:900;color:var(--brand-darker);line-height:1.2;margin-top:2px;">0 Karung</div>
+                <div id="kasirPhysBagsSub" style="font-size:12px;font-weight:700;color:var(--text-muted);margin-top:2px;">Karung utuh di gudang</div>
+              </div>
+              <div style="background:var(--accent-soft);border:1.5px solid #fde68a;border-radius:11px;padding:9px 11px;">
+                <div class="meta-label" style="color:#92400e;">Stok Eceran</div>
+                <div id="kasirPhysLiters" style="font-size:20px;font-weight:900;color:#b45309;line-height:1.2;margin-top:2px;">0 Liter</div>
+                <div id="kasirPhysLitersSub" style="font-size:12px;font-weight:700;color:#78350f;margin-top:2px;">Siap jual di kotak ecer</div>
+              </div>
+            </div>
+          </div>
+
           <div class="grid-2">
             <button id="btnModeLiter" onclick="setSaleMode('liter')" class="mode-card active-liter">
               <div class="mode-top">
@@ -577,13 +597,19 @@
             <div class="helper-text">Harga jual eceran per liter diatur per kotak tipe harga di bawah (karena beras eceran dapat di-mix).</div>
           </div>
 
-          <label class="check-card" style="margin-bottom:14px;">
-            <input type="checkbox" id="buyPaidFromCash" />
-            <div>
-              <div style="font-size:13px;font-weight:800;color:#075985;">Bayar memakai Uang Kas Laci Hari Ini</div>
-              <div style="font-size:11.5px;color:#0c4a6e;">Jika dicentang, otomatis dicatat ke Uang Keluar Kas (kategori Belanja Stok — mengurangi kas laci tanpa menggandakan HPP).</div>
+          <div class="field" style="margin-bottom:14px;">
+            <label class="field-label">
+              <span>💳 Sumber Pembayaran ke Supplier</span>
+              <span id="buyPaySourceBadge" class="badge badge-brand">Bukan Kas Laci</span>
+            </label>
+            <div class="pay-toggle" style="margin-bottom:8px;">
+              <button type="button" id="buyPayOptBank" onclick="setBuyPaymentSource('owner_bank')" class="pay-opt active" style="padding:8px 6px;line-height:1.25;">🏦 Uang Owner di Bank<br/><span style="font-size:11.5px;font-weight:700;opacity:0.85;">(Bukan Uang Kas)</span></button>
+              <button type="button" id="buyPayOptCash" onclick="setBuyPaymentSource('cash_drawer')" class="pay-opt" style="padding:8px 6px;line-height:1.25;">💵 Uang Kas Laci<br/><span style="font-size:11.5px;font-weight:700;opacity:0.85;">(Potong Kas Hari Ini)</span></button>
             </div>
-          </label>
+            <div id="buyPaySourceHint" class="helper-text" style="background:var(--brand-soft);border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px;color:var(--brand-darker);font-weight:700;">
+              🏦 Dibayar dari rekening/uang Owner di Bank — <b>tidak mengurangi</b> Uang Kas Laci warung hari ini.
+            </div>
+          </div>
 
           <button onclick="savePurchase()" class="btn btn-brand btn-block">💾 Simpan Pembelian (Tambah Karung Utuh)</button>
         </div>
@@ -692,18 +718,18 @@
 
             <div id="stokKpiValuation" class="kpi-grid kpi-grid-3" style="margin-bottom:14px;">
               <div class="kpi-card">
-                <div class="meta-label">Stok Karungan</div>
-                <div id="stokSumBags" class="kpi-val" style="color:var(--brand-dark);font-size:16px;">0 Karung</div>
+                <div class="meta-label">Stok Fisik Karungan</div>
+                <div id="stokSumBags" class="kpi-val" style="color:var(--brand-dark);font-size:19px;">0 Karung</div>
                 <div id="stokSumBagsVal" class="kpi-note" style="font-weight:800;color:var(--text);">Nilai: Rp 0</div>
               </div>
               <div class="kpi-card amber">
-                <div class="meta-label" style="color:#92400e;">Stok Kotak Eceran</div>
-                <div id="stokSumLiters" class="kpi-val" style="color:#b45309;font-size:16px;">0 Liter</div>
+                <div class="meta-label" style="color:#92400e;">Stok Fisik Eceran</div>
+                <div id="stokSumLiters" class="kpi-val" style="color:#b45309;font-size:19px;">0 Liter</div>
                 <div id="stokSumRetailVal" class="kpi-note" style="font-weight:800;color:#78350f;">Nilai: Rp 0</div>
               </div>
-              <div class="kpi-card brand">
+              <div id="stokSumTotalCard" class="kpi-card brand">
                 <div class="meta-label" style="color:var(--brand-dark);">Total Perkiraan Nilai Stok</div>
-                <div id="stokSumTotalVal" class="kpi-val" style="color:var(--brand);font-size:17px;">Rp 0</div>
+                <div id="stokSumTotalVal" class="kpi-val" style="color:var(--brand);font-size:20px;">Rp 0</div>
                 <div class="kpi-note">Karungan (Beli) + Eceran (Jual)</div>
               </div>
             </div>
@@ -1254,6 +1280,6 @@
   <!-- Toast Notifikasi -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=18"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>

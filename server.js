@@ -1156,7 +1156,15 @@ const server = http.createServer(async (req, res) => {
       const priceBag = Math.max(0, Number(body.pricePerBag) || 0);
       const sellLiter = Number(body.sellPerLiter) || 0;
       const sellBag = Number(body.sellPerBag) || 0;
-      const paidFromCash = Boolean(body.paidFromCash);
+      const paymentSource = body.paymentSource === 'cash_drawer'
+        ? 'cash_drawer'
+        : (body.paymentSource === 'owner_bank'
+            ? 'owner_bank'
+            : (body.paidFromCash ? 'cash_drawer' : 'owner_bank'));
+      const paidFromCash = paymentSource === 'cash_drawer';
+      const paymentSourceLabel = paidFromCash
+        ? 'Uang Kas Laci Warung'
+        : 'Uang Owner di Bank (Bukan Uang Kas)';
 
       if (bags <= 0 || priceBag <= 0) {
         return sendJson(res, 400, { error: 'Jumlah karung dan harga beli wajib lebih dari 0' });
@@ -1209,6 +1217,8 @@ const server = http.createServer(async (req, res) => {
         pricePerBag: priceBag,
         costPerLiter,
         totalBuy,
+        paymentSource,
+        paymentSourceLabel,
         paidFromCash,
         linkedCashOutId
       };

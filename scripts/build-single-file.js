@@ -11,7 +11,7 @@ let js = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
 css += `
 /* ==================== HIGH-CONTRAST & THUMB-FRIENDLY HP ENHANCEMENTS ==================== */
 body {
-  font-size: 16px;
+  font-size: 17px;
   color: #0f172a;
 }
 .btn {
@@ -19,17 +19,17 @@ body {
 }
 .input, .select, .textarea {
   min-height: 48px;
-  font-size: 16.5px;
+  font-size: 17.5px;
   border-color: #94a3b8;
   color: #0f172a;
 }
 .field-label {
   color: #1e293b;
-  font-size: 13.5px;
+  font-size: 15px;
 }
 .bnav-btn {
   min-height: 58px;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 `;
 

@@ -18,6 +18,7 @@ Tersedia dalam **2 mode lengkap**:
 - **Perkiraan Harga Modal per Liter (Otomatis):**
   - `Modal per Liter = Harga Beli per Karung ÷ Liter per Karung`
 - Mendukung kolom **Jenis Beras Baru** pada form belanja supplier jika nama beras dari supplier berubah/baru.
+- **Sumber Pembayaran Belanja Supplier:** pilihan jelas antara **🏦 Uang Owner di Bank (Bukan Uang Kas)** *(default, tidak mengurangi kas laci warung)* dan **💵 Uang Kas Laci Hari Ini** *(otomatis dicatat ke Kas Keluar kategori Belanja Stok tanpa menggandakan HPP)*.
 
 ### 2. Penjualan Kasir (Eceran vs Karungan)
 - **Satuan penjualan terkecil:** bilangan bulat minimal **1** (`1L, 2L, 3L, 4L, ...` atau `1 karung, 2 karung, ...`) — tidak menerima pecahan.
@@ -46,7 +47,7 @@ Tersimpan otomatis per tanggal (`dailyStockSnapshots[YYYY-MM-DD]`):
 
 ### 6. Sistem Multi Akun (Kasir & Owner Toko)
 - Dilengkapi halaman login khusus layar HP, sesi token HMAC di server lokal & hash SHA-256 di mode offline `localStorage`, serta pencatatan nama petugas di struk & riwayat.
-- **Akun Kasir (`encum`):** Diizinkan mengakses **3 menu operasional warung**: **Kasir**, **Kas Keluar** (catat & edit), dan **Buka Karung** (buka karung & tuang/mix ke kotak eceran, termasuk tombol pintas di tab Kasir). Informasi modal/HPP, laba, belanja supplier, nilai stok (Rp), ubah/hapus master, dan rekap disembunyikan serta diblokir di server (`HTTP 403`).
+- **Akun Kasir (`encum`):** Diizinkan mengakses **3 menu operasional warung**: **Kasir**, **Kas Keluar** (catat & edit), dan **Buka Karung** (buka karung & tuang/mix ke kotak eceran, termasuk tombol pintas di tab Kasir), serta melihat **Sisa Stok Fisik** (total karung utuh & total liter eceran) di header, tab Kasir, dan tab Buka Karung. Informasi modal/HPP, laba, belanja supplier, nilai stok (Rp), ubah/hapus master, dan rekap disembunyikan serta diblokir di server (`HTTP 403`).
 - **Akun Owner Toko (`Tika`):** Akses penuh ke **semua 4 menu** (**Kasir**, **Kas Keluar**, **Beli & Stok**, **Rekap & Laba**), backup/restore, serta **Kelola Akun** (tambah akun, reset password, hapus akun).
 
 ### 7. Sistem Penanggalan
