@@ -17,7 +17,7 @@ Tersedia dalam **2 mode lengkap**:
   - `Total Liter = Total Kg × Liter per Kg`
 - **Perkiraan Harga Modal per Liter (Otomatis):**
   - `Modal per Liter = Harga Beli per Karung ÷ Liter per Karung`
-- Mendukung kolom **Jenis Beras Baru** pada form belanja supplier jika nama beras dari supplier berubah/baru.
+- Mendukung kolom **Jenis Beras Baru** serta tombol **Tambah, Edit & Hapus Jenis Beras** (termasuk modal **Kelola Jenis Beras** tepat di atas dropdown) jika nama beras dari supplier berubah atau sudah tidak tersedia.
 - **Sumber Pembayaran Belanja Supplier:** pilihan jelas antara **🏦 Uang Owner di Bank (Bukan Uang Kas)** *(default, tidak mengurangi kas laci warung)* dan **💵 Uang Kas Laci Hari Ini** *(otomatis dicatat ke Kas Keluar kategori Belanja Stok tanpa menggandakan HPP)*.
 
 ### 2. Penjualan Kasir (Eceran vs Karungan)
@@ -42,11 +42,12 @@ Tersedia dalam **2 mode lengkap**:
   - `Omset Penjualan (+) = Jumlah Karung × (Modal Beli + Rp 5.000)`
   - `Laba / Spread (+) = Jumlah Karung × Rp 5.000`
 
-### 4. Perkiraan Nilai Stok Harian
+### 4. Perkiraan Nilai Stok Harian & Sisa Stok Fisik (2 Warung)
 Tersimpan otomatis per tanggal (`dailyStockSnapshots[YYYY-MM-DD]`):
-- **Stok Karungan Utuh (berdasarkan Harga Beli):** `stockBags × costPerBag`
+- **Stok Karungan Utuh 2 Warung (berdasarkan Harga Beli):** `(stockBags Warung Girang + stockBagsIcih Warung Icih/Empud) × costPerBag`
 - **Stok Kotak Eceran (berdasarkan Harga Jual):** `stockLiters × pricePerLiter`
-- **Total Nilai Stok:** `Nilai Stok Karungan (Harga Beli) + Nilai Stok Eceran (Harga Jual)`
+- **Total Nilai Stok:** `Nilai Stok Karungan 2 Warung (Harga Beli) + Nilai Stok Eceran (Harga Jual)`
+- **Sisa Stok Fisik (Karung di 2 Warung & Liter Eceran)** tampil di kedua akun (Kasir & Owner), sedangkan nominal nilai stok (Rp) hanya tampil untuk Owner.
 
 ### 5. Perkiraan Laba Harian & Kas Keluar
 - **Perkiraan Laba Harian:**
@@ -57,7 +58,7 @@ Tersimpan otomatis per tanggal (`dailyStockSnapshots[YYYY-MM-DD]`):
 
 ### 6. Sistem Multi Akun (Kasir & Owner Toko)
 - Dilengkapi halaman login khusus layar HP, sesi token HMAC di server lokal & hash SHA-256 di mode offline `localStorage`, serta pencatatan nama petugas di struk & riwayat.
-- **Akun Kasir (`encum`):** Diizinkan mengakses **3 menu operasional warung**: **Kasir**, **Kas Keluar** (catat & edit), dan **Buka Karung** (buka karung & tuang/mix ke kotak eceran, termasuk tombol pintas di tab Kasir), serta melihat **Sisa Stok Fisik** (total karung utuh & total liter eceran) di header, tab Kasir, dan tab Buka Karung. Informasi modal/HPP, laba, belanja supplier, nilai stok (Rp), ubah/hapus master, dan rekap disembunyikan serta diblokir di server (`HTTP 403`).
+- **Akun Kasir (`encum`):** Diizinkan mengakses **3 menu operasional warung**: **Kasir**, **Kas Keluar** (catat & edit), dan **Stok & Icih** (**Buka Karung** beserta edit/hapus riwayat buka karung + **Pindah Stok Karung ke Warung Icih/Empud**), serta melihat **Sisa Stok Fisik** (karung utuh di Warung Girang & Warung Icih/Empud, serta total liter eceran). Informasi modal/HPP, laba, spread, belanja supplier, pembayaran Warung Icih, nilai stok (Rp), ubah/hapus master, dan rekap disembunyikan serta diblokir di server (`HTTP 403`).
 - **Akun Owner Toko (`Tika`):** Akses penuh ke **semua 4 menu** (**Kasir**, **Kas Keluar**, **Beli & Stok**, **Rekap & Laba**), backup/restore, serta **Kelola Akun** (tambah akun, reset password, hapus akun).
 
 ### 7. Sistem Penanggalan
@@ -96,10 +97,10 @@ npm run build
 ---
 
 ## Struktur Proyek
-- `DUTA-BERAS-SRIKANDI.html` — Aplikasi satu file lengkap (`localStorage`)
+- `DUTA-BERAS-SRIKANDI.html` & `index.html` — Aplikasi satu file lengkap (`localStorage`, siap buka langsung di HP atau via GitHub Pages)
 - `server.js` — Server HTTP & REST API + deteksi/cetak printer thermal Windows
-- `public/index.html`, `public/styles.css`, `public/app.js` — Antarmuka & logika aplikasi mobile-first
+- `public/index.html`, `public/styles.css`, `public/app.js` — Antarmuka & logika aplikasi mobile-first (top bar ramping & huruf diperbesar)
 - `data/database.json` — Data awal & penyimpanan JSON server lokal
-- `scripts/build-single-file.js` — Skrip pembuat `DUTA-BERAS-SRIKANDI.html`
+- `scripts/build-single-file.js` — Skrip pembuat `DUTA-BERAS-SRIKANDI.html` & `index.html`
 - `Jalankan-Aplikasi.bat` — Peluncur cepat untuk Windows
 - `package.json` — Konfigurasi & skrip NPM

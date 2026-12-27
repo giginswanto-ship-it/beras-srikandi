@@ -67,8 +67,10 @@ html = html.replace(
 );
 
 const outPath = path.join(root, 'DUTA-BERAS-SRIKANDI.html');
+const pagesIndexPath = path.join(root, 'index.html');
 fs.writeFileSync(outPath, html, 'utf8');
+fs.writeFileSync(pagesIndexPath, html, 'utf8');
 
 // Verify extracted inline script syntax
 new vm.Script(js);
-console.log('BUILT & SYNTAX-VERIFIED:', outPath, 'Size:', Math.round(html.length / 1024), 'KB');
+console.log('BUILT & SYNTAX-VERIFIED:', outPath, '&', pagesIndexPath, 'Size:', Math.round(html.length / 1024), 'KB');

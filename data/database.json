@@ -10,7 +10,8 @@
       "litersPerBag": 31.25,
       "costPerBag": 360000,
       "sellPerBag": 390000,
-      "stockBags": 3
+      "stockBags": 3,
+      "stockBagsIcih": 0
     },
     {
       "id": "r2",
@@ -20,7 +21,8 @@
       "litersPerBag": 31.25,
       "costPerBag": 315000,
       "sellPerBag": 340000,
-      "stockBags": 5
+      "stockBags": 5,
+      "stockBagsIcih": 0
     },
     {
       "id": "r3",
@@ -30,7 +32,8 @@
       "litersPerBag": 31.25,
       "costPerBag": 335000,
       "sellPerBag": 365000,
-      "stockBags": 2
+      "stockBags": 2,
+      "stockBagsIcih": 0
     },
     {
       "id": "r4",
@@ -40,7 +43,8 @@
       "litersPerBag": 31.25,
       "costPerBag": 325000,
       "sellPerBag": 350000,
-      "stockBags": 4
+      "stockBags": 4,
+      "stockBagsIcih": 0
     }
   ],
   "retailTiers": [
@@ -104,13 +108,19 @@
   "sales": [],
   "purchases": [],
   "bagOpens": [],
+  "icihTransfers": [],
+  "icihPayments": [],
   "cashOuts": [],
   "dailyCashOpenings": {},
   "dailyStockSnapshots": {
     "2026-12-27": {
-      "updatedAt": "14:12",
+      "updatedAt": "18:37",
+      "totalBagsGirang": 14,
+      "totalBagsIcih": 0,
       "totalBags": 14,
       "totalLiters": 125,
+      "totalBagsGirangValue": 4625000,
+      "totalBagsIcihValue": 0,
       "totalBagsValue": 4625000,
       "totalRetailValue": 1593750,
       "totalStockValue": 6218750,
@@ -121,8 +131,12 @@
           "kgPerBag": 25,
           "litersPerBag": 31.25,
           "stockBags": 3,
+          "stockBagsIcih": 0,
+          "totalItemBags": 3,
           "costPerBag": 360000,
           "costPerLiter": 11520,
+          "girangValue": 1080000,
+          "icihValue": 0,
           "bagsValue": 1080000
         },
         {
@@ -131,8 +145,12 @@
           "kgPerBag": 25,
           "litersPerBag": 31.25,
           "stockBags": 5,
+          "stockBagsIcih": 0,
+          "totalItemBags": 5,
           "costPerBag": 315000,
           "costPerLiter": 10080,
+          "girangValue": 1575000,
+          "icihValue": 0,
           "bagsValue": 1575000
         },
         {
@@ -141,8 +159,12 @@
           "kgPerBag": 25,
           "litersPerBag": 31.25,
           "stockBags": 2,
+          "stockBagsIcih": 0,
+          "totalItemBags": 2,
           "costPerBag": 335000,
           "costPerLiter": 10720,
+          "girangValue": 670000,
+          "icihValue": 0,
           "bagsValue": 670000
         },
         {
@@ -151,8 +173,12 @@
           "kgPerBag": 25,
           "litersPerBag": 31.25,
           "stockBags": 4,
+          "stockBagsIcih": 0,
+          "totalItemBags": 4,
           "costPerBag": 325000,
           "costPerLiter": 10400,
+          "girangValue": 1300000,
+          "icihValue": 0,
           "bagsValue": 1300000
         }
       ],
