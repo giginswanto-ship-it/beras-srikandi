@@ -46,7 +46,7 @@ Tersimpan otomatis per tanggal (`dailyStockSnapshots[YYYY-MM-DD]`):
 
 ### 6. Sistem Multi Akun (Kasir & Owner Toko)
 - Dilengkapi halaman login khusus layar HP, sesi token HMAC di server lokal & hash SHA-256 di mode offline `localStorage`, serta pencatatan nama petugas di struk & riwayat.
-- **Akun Kasir (`encum`):** Hanya diizinkan mengakses **2 menu**: **Kasir** dan **Kas Keluar** (catat & edit). Informasi modal/HPP, laba, belanja supplier, stok/buka karung, dan rekap disembunyikan serta diblokir di server (`HTTP 403`).
+- **Akun Kasir (`encum`):** Diizinkan mengakses **3 menu operasional warung**: **Kasir**, **Kas Keluar** (catat & edit), dan **Buka Karung** (buka karung & tuang/mix ke kotak eceran, termasuk tombol pintas di tab Kasir). Informasi modal/HPP, laba, belanja supplier, nilai stok (Rp), ubah/hapus master, dan rekap disembunyikan serta diblokir di server (`HTTP 403`).
 - **Akun Owner Toko (`Tika`):** Akses penuh ke **semua 4 menu** (**Kasir**, **Kas Keluar**, **Beli & Stok**, **Rekap & Laba**), backup/restore, serta **Kelola Akun** (tambah akun, reset password, hapus akun).
 
 ### 7. Sistem Penanggalan

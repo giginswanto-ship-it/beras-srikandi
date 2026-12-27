@@ -578,9 +578,13 @@ function applyRoleUI() {
     roleEl.className = owner ? 'role-pill-owner' : 'role-pill-kasir';
   }
 
-  // Navigasi: Kasir hanya boleh akses menu Kasir & Kas Keluar; Owner akses semua menu
-  document.getElementById('bnav-stok')?.classList.toggle('hidden', !owner);
-  document.getElementById('dnav-stok')?.classList.toggle('hidden', !owner);
+  // Navigasi: Kasir akses Kasir, Kas Keluar & Buka Karung; Owner akses semua menu
+  document.getElementById('bnav-stok')?.classList.remove('hidden');
+  document.getElementById('dnav-stok')?.classList.remove('hidden');
+  const bnavStokLabel = document.getElementById('bnavStokLabel');
+  if (bnavStokLabel) bnavStokLabel.textContent = owner ? 'Beli & Stok' : 'Buka Karung';
+  const dnavStok = document.getElementById('dnav-stok');
+  if (dnavStok) dnavStok.textContent = owner ? '📦 Beli Supplier & Stok' : '✂️ Buka Karung';
   document.getElementById('bnav-laporan')?.classList.toggle('hidden', !owner);
   document.getElementById('dnav-laporan')?.classList.toggle('hidden', !owner);
 
@@ -588,22 +592,19 @@ function applyRoleUI() {
   document.getElementById('pulseProfitItem')?.classList.toggle('hidden', !owner);
   document.getElementById('pulseStockItem')?.classList.toggle('hidden', !owner);
 
-  // Tab Kasir: sembunyikan Laba Kotor Item & tombol pintas Buka Karung dari Kasir
+  // Tab Kasir: sembunyikan Laba Kotor Item dari Kasir (tombol Buka Karung tetap tampil untuk Kasir & Owner)
   document.getElementById('kasirItemProfitWrap')?.classList.toggle('hidden', !owner);
-  if (!owner) {
-    document.getElementById('kasirQuickOpenBagBar')?.classList.add('hidden');
-  }
 
   // Tab Kas Keluar: sembunyikan Perkiraan Laba Harian dari Kasir
   document.getElementById('kasProfitBanner')?.classList.toggle('hidden', !owner);
 
-  // Tab Stok: khusus Owner
+  // Tab Stok: Belanja Supplier, Nilai Stok Rp, & Tambah/Edit Master khusus Owner; Buka Karung terbuka untuk Kasir & Owner
   document.getElementById('buySupplierCard')?.classList.toggle('hidden', !owner);
   document.getElementById('stokKpiValuation')?.classList.toggle('hidden', !owner);
   document.getElementById('btnAddTier')?.classList.toggle('hidden', !owner);
   document.getElementById('btnAddRice')?.classList.toggle('hidden', !owner);
 
-  if (!owner && (currentTab === 'stok' || currentTab === 'laporan')) {
+  if (!owner && currentTab === 'laporan') {
     switchTab('kasir');
   }
 }
@@ -621,7 +622,7 @@ async function openAccountModal() {
   if (info) {
     info.textContent = owner
       ? 'Akses penuh semua menu: Kasir, Kas Keluar, Beli & Stok, Rekap & Laba, Backup, dan Kelola Akun.'
-      : 'Akses Kasir: hanya menu Kasir Penjualan dan Kas Keluar (catat & edit).';
+      : 'Akses Kasir: Kasir Penjualan, Kas Keluar (catat & edit), dan Buka Karung ke Kotak Eceran.';
   }
   document.getElementById('accOldPw').value = '';
   document.getElementById('accNewPw').value = '';
@@ -1343,6 +1344,7 @@ function setGlobalActiveDate(dateStr, announce = false) {
   syncAllDateInputs();
   renderHeaderPulse();
   renderKasView();
+  renderOpenBagTodayHistory();
   renderReportView();
   if (announce) {
     const isToday = next === getLocalDateStr();
@@ -1426,8 +1428,8 @@ function renderHeaderPulse() {
 }
 
 function switchTab(tab) {
-  if ((tab === 'stok' || tab === 'laporan') && !isOwnerUser()) {
-    showToast('🔒 Menu ini khusus Owner Toko');
+  if (tab === 'laporan' && !isOwnerUser()) {
+    showToast('🔒 Menu Rekap & Laba khusus Owner Toko');
     tab = 'kasir';
   }
   currentTab = tab;
@@ -1562,10 +1564,6 @@ function renderKasirRetailTiers() {
 }
 
 function jumpToOpenBagForSelectedTier() {
-  if (!isOwnerUser()) {
-    showToast('🔒 Menu Beli & Stok khusus Owner Toko');
-    return;
-  }
   const tierId = selectedRetailTierId;
   switchTab('stok');
   const sel = document.getElementById('openBagTierSelect');
@@ -1573,6 +1571,10 @@ function jumpToOpenBagForSelectedTier() {
     sel.value = tierId;
     updateOpenBagPreview();
     renderOpenBagBoard();
+  }
+  const openBagCard = document.getElementById('openBagCard');
+  if (openBagCard) {
+    setTimeout(() => openBagCard.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   }
   const tier = (state.retailTiers || []).find(t => t.id === tierId);
   if (tier) showToast(`Pilih karung yang mau dibuka ke ${tier.name}`);
@@ -1695,7 +1697,7 @@ function updateKasirCalc() {
     const totalSealedBags = state.riceTypes.reduce((s, r) => s + (Number(r.stockBags) || 0), 0);
     const isUrgent = qty > sellableL || sellableL < 10;
     if (quickOpenBar) {
-      quickOpenBar.classList.toggle('hidden', !owner || totalSealedBags < 1);
+      quickOpenBar.classList.toggle('hidden', totalSealedBags < 1);
       if (totalSealedBags >= 1 && quickOpenText) {
         if (isUrgent) {
           quickOpenBar.style.background = 'var(--accent-soft)';
@@ -2878,6 +2880,7 @@ function renderOpenBagBoard() {
 
   if (filtered.length === 0) {
     grid.innerHTML = '<div class="empty-state" style="padding:14px;">Tidak ada jenis beras yang cocok.</div>';
+    renderOpenBagTodayHistory();
     return;
   }
 
@@ -2916,6 +2919,43 @@ function renderOpenBagBoard() {
       </div>
     `;
   }).join('');
+
+  renderOpenBagTodayHistory();
+}
+
+function renderOpenBagTodayHistory() {
+  const container = document.getElementById('openBagTodayList');
+  const badge = document.getElementById('openBagTodayBadge');
+  const dateLbl = document.getElementById('openBagHistoryDateLabel');
+  if (!container) return;
+
+  const targetDate = document.getElementById('openBagDateInput')?.value || activeDate || getLocalDateStr();
+  const todayStr = getLocalDateStr();
+  if (dateLbl) dateLbl.textContent = targetDate === todayStr ? 'Hari Ini' : formatDateId(targetDate);
+
+  const list = (state.bagOpens || []).filter(b => b.date === targetDate);
+  if (badge) badge.textContent = `${list.length} kali`;
+
+  if (list.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:12px;font-size:12.5px;">Belum ada karung dibuka pada tanggal ini.</div>';
+    return;
+  }
+
+  const owner = isOwnerUser();
+  container.innerHTML = list.map(b => `
+    <div class="item-row" style="padding:8px 10px;background:var(--surface);">
+      <div style="min-width:0;flex:1;">
+        <div class="item-title" style="font-size:13px;">
+          ✂️ ${formatNum(b.bags)} Krg ${escapeHtml(b.riceName)} → ${escapeHtml(b.tierName || 'Kotak Eceran')}
+        </div>
+        <div class="item-sub" style="font-size:11.5px;">
+          ${escapeHtml(b.timestamp || '')} • <b>+${formatNum(b.addedLiters)} L</b>${b.cashierName ? ` • Petugas: <b>${escapeHtml(b.cashierName)}</b>` : ''}${owner && b.newAvgCost ? ` • Modal Mix: ${formatRp(b.newAvgCost)}/L` : ''}
+        </div>
+        ${b.note ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Catatan: ${escapeHtml(b.note)}</div>` : ''}
+      </div>
+      ${owner ? `<button type="button" onclick="deleteBagOpen('${escapeHtml(b.id)}')" class="btn btn-danger-soft btn-xs" style="flex-shrink:0;">Batal</button>` : ''}
+    </div>
+  `).join('');
 }
 
 function selectOpenBagRice(riceId) {
@@ -3068,6 +3108,7 @@ async function performOpenBag(riceId, bags, note = '', explicitTierId = '') {
       addedValue,
       prevAvgCost,
       newAvgCost: tier.avgCostPerLiter,
+      cashierName: currentUser ? currentUser.username : '',
       stockBagsAfter: rice.stockBags,
       stockLitersAfter: tier.stockLiters
     });

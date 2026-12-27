@@ -1242,9 +1242,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
-    // --- Buka Karung & Mix ke Kotak Tipe Harga Eceran (Khusus Owner) ---
+    // --- Buka Karung & Mix ke Kotak Tipe Harga Eceran (Kasir & Owner) ---
     if (pathname === '/api/open-bag' && req.method === 'POST') {
-      if (denyIfNotOwner()) return;
       const body = await parseJsonBody(req);
       const db = readDb();
       const rice = db.riceTypes.find(r => r.id === body.riceId);
