@@ -571,6 +571,7 @@ function logoutUser(silent = false) {
   document.getElementById('receiptModal')?.classList.add('hidden');
   document.getElementById('riceModal')?.classList.add('hidden');
   document.getElementById('manageRiceModal')?.classList.add('hidden');
+  document.getElementById('manageTierModal')?.classList.add('hidden');
   document.getElementById('tierModal')?.classList.add('hidden');
   document.getElementById('cashOutModal')?.classList.add('hidden');
   document.getElementById('openBagEditModal')?.classList.add('hidden');
@@ -655,6 +656,11 @@ async function openAccountModal() {
 
   const ownerSec = document.getElementById('ownerUsersSection');
   if (ownerSec) ownerSec.classList.toggle('hidden', !owner);
+  document.getElementById('ownerSettingsSection')?.classList.toggle('hidden', !owner);
+  document.getElementById('ownerBackupSection')?.classList.toggle('hidden', !owner);
+
+  renderPrinterStatusUI();
+  renderKasView();
 
   if (owner) {
     if (isServerOnline && !forceOfflineMode) {
@@ -1541,6 +1547,7 @@ function refreshAllViews() {
   renderRetailTierList();
   renderRiceList();
   renderManageRiceModalList();
+  renderManageTierModalList();
   renderReportView();
 }
 
@@ -3083,16 +3090,13 @@ function renderOpenBagBoard() {
             Gudang: <b style="color:var(--brand-dark);">${formatNum(bags)} Krg</b> • 1 Krg (${formatNum(kgBag)}kg) = <b>+${formatNum(litBag)} L</b>${owner ? ` • Modal ${formatRp(costL)}/L` : ''}
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-          <button
-            type="button"
-            onclick="event.stopPropagation(); performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung ke ${escapeHtml(targetLabel)}')"
-            ${canOpen ? '' : 'disabled style="opacity:0.4;"'}
-            class="btn btn-amber-soft btn-xs"
-          >✂️ Buka 1 Krg</button>
-          ${owner ? `<button type="button" onclick="event.stopPropagation(); openRiceModal('${escapeHtml(r.id)}')" class="btn btn-soft btn-xs" style="padding:5px 8px;" title="Edit Jenis Beras">✏️</button>` : ''}
-          ${owner ? `<button type="button" onclick="event.stopPropagation(); deleteRiceType('${escapeHtml(r.id)}')" class="btn btn-danger-soft btn-xs" style="padding:5px 8px;" title="Hapus Jenis Beras">🗑️</button>` : ''}
-        </div>
+        <button
+          type="button"
+          onclick="event.stopPropagation(); performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung ke ${escapeHtml(targetLabel)}')"
+          ${canOpen ? '' : 'disabled style="opacity:0.4;"'}
+          class="btn btn-amber-soft btn-xs"
+          style="flex-shrink:0;"
+        >✂️ Buka 1 Krg</button>
       </div>
     `;
   }).join('');
@@ -3714,6 +3718,13 @@ function setIcihPayMethod(method) {
   document.getElementById('icihPayMethodTransfer')?.classList.toggle('active', icihPaymentMethod === 'transfer');
 }
 
+function onIcihSpreadSettingChange() {
+  const el = document.getElementById('icihPaySpreadInput');
+  const val = Math.max(0, Math.round(Number(el?.value) || 0));
+  try { localStorage.setItem('duta_beras_icih_spread', String(val)); } catch (e) {}
+  updateIcihPaymentPreview();
+}
+
 function updateIcihPaymentPreview() {
   const sel = document.getElementById('icihPayRiceSelect');
   const omzetEl = document.getElementById('icihPayPreviewOmzet');
@@ -3971,11 +3982,6 @@ function renderRetailTierList() {
             </div>
             <div style="font-size:12px;color:var(--text-muted);font-weight:600;">${escapeHtml(t.mixNotes || 'Belum ada catatan mix')}</div>
           </div>
-          ${owner ? `
-          <div style="display:flex;gap:6px;">
-            <button type="button" onclick="openTierModal('${escapeHtml(t.id)}')" class="btn btn-soft btn-xs">Edit</button>
-            <button type="button" onclick="deleteRetailTier('${escapeHtml(t.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
-          </div>` : ''}
         </div>
         <div class="rice-metrics">
           <div class="rice-metric amber">
@@ -4143,8 +4149,6 @@ function renderRiceList() {
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" onclick="performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung dari daftar stok')" ${canOpen ? '' : 'disabled style="opacity:0.45;"'} class="btn btn-amber-soft btn-xs">✂️ Buka 1 Krg</button>
-            ${owner ? `<button type="button" onclick="openRiceModal('${escapeHtml(r.id)}')" class="btn btn-brand-soft btn-xs">✏️ Edit</button>` : ''}
-            ${owner ? `<button type="button" onclick="deleteRiceType('${escapeHtml(r.id)}')" class="btn btn-danger-soft btn-xs">🗑️ Hapus</button>` : ''}
           </div>
         </div>
         <div class="rice-metrics">
@@ -4262,6 +4266,46 @@ function openManageRiceModal() {
 
 function closeManageRiceModal() {
   document.getElementById('manageRiceModal')?.classList.add('hidden');
+}
+
+function openManageTierModal() {
+  if (!isOwnerUser()) {
+    showToast('🔒 Pengelolaan tipe harga eceran khusus Owner Toko');
+    return;
+  }
+  renderManageTierModalList();
+  document.getElementById('manageTierModal')?.classList.remove('hidden');
+}
+
+function closeManageTierModal() {
+  document.getElementById('manageTierModal')?.classList.add('hidden');
+}
+
+function renderManageTierModalList() {
+  const container = document.getElementById('manageTierListContainer');
+  if (!container) return;
+  const list = state.retailTiers || [];
+  if (list.length === 0) {
+    container.innerHTML = '<div class="empty-state">Belum ada tipe harga eceran. Klik "+ Tambah Tipe Harga".</div>';
+    return;
+  }
+  container.innerHTML = list.map(t => `
+    <div class="item-row" style="flex-direction:column;align-items:stretch;gap:8px;padding:11px 12px;">
+      <div style="min-width:0;">
+        <div class="item-title" style="font-size:15.5px;">
+          🏷️ ${escapeHtml(t.name)}
+          <span class="badge badge-amber">${formatRp(t.pricePerLiter)}/L</span>
+        </div>
+        <div class="item-sub" style="font-size:13px;">
+          Kotak: <b>${formatNum(t.stockLiters)} L</b> • Modal Mix: ${formatRp(t.avgCostPerLiter)}/L
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;padding-top:6px;border-top:1px dashed var(--border);">
+        <button type="button" onclick="openTierModal('${escapeHtml(t.id)}')" class="btn btn-amber-soft btn-xs">✏️ Edit</button>
+        <button type="button" onclick="deleteRetailTier('${escapeHtml(t.id)}')" class="btn btn-danger-soft btn-xs">🗑️ Hapus</button>
+      </div>
+    </div>
+  `).join('');
 }
 
 function renderManageRiceModalList() {
@@ -5042,6 +5086,12 @@ window.addEventListener('DOMContentLoaded', () => {
   const weekStart = parseDateLocal(todayStr);
   weekStart.setDate(weekStart.getDate() - 6);
   reportStartDate = getLocalDateStr(weekStart);
+
+  try {
+    const savedSpread = localStorage.getItem('duta_beras_icih_spread');
+    const spreadEl = document.getElementById('icihPaySpreadInput');
+    if (savedSpread !== null && spreadEl) spreadEl.value = savedSpread;
+  } catch (e) {}
 
   syncAllDateInputs();
   startLiveClock();

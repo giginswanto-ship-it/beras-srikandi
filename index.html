@@ -1490,7 +1490,7 @@ body {
         </div>
         <div class="account-actions">
           <button type="button" id="btnTogglePulse" onclick="togglePulseStrip()" class="account-mini-btn" title="Tampilkan / Sembunyikan Ringkasan Harian">📊 Info</button>
-          <button type="button" onclick="openAccountModal()" class="account-mini-btn">⚙️ Akun</button>
+          <button type="button" onclick="openAccountModal()" class="account-mini-btn">⚙️ Pengaturan</button>
           <button type="button" onclick="logoutUser()" class="account-mini-btn logout">🚪 Keluar</button>
         </div>
       </div>
@@ -1742,35 +1742,6 @@ body {
               </div>
             </div>
 
-            <!-- Status & Pengaturan Printer Thermal Otomatis -->
-            <div style="background:var(--surface-alt);border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:12px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <div style="min-width:0;flex:1;">
-                  <div id="kasirPrinterStatusText" style="font-size:12px;font-weight:800;color:var(--text-soft);">⚪ Printer Thermal Belum Terinstal</div>
-                  <div id="kasirPrinterStatusSub" style="font-size:11px;font-weight:600;color:var(--text-muted);">Cukup simpan transaksi (tanpa cetak otomatis)</div>
-                </div>
-                <div style="display:flex;gap:5px;flex-shrink:0;">
-                  <button type="button" id="btnConnectBtPrinter" onclick="connectBluetoothThermalPrinter()" class="btn btn-soft btn-xs" title="Hubungkan Printer Thermal Bluetooth">🔗 Bluetooth</button>
-                  <button type="button" onclick="togglePrinterSettings()" class="btn btn-soft btn-xs" title="Pengaturan Printer Thermal">⚙️</button>
-                </div>
-              </div>
-
-              <div id="printerSettingsPanel" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border-strong);display:flex;flex-direction:column;gap:8px;">
-                <div>
-                  <div style="font-size:11.5px;font-weight:800;color:var(--text-soft);margin-bottom:4px;">Ukuran Kertas Printer Thermal:</div>
-                  <div class="grid-3">
-                    <button type="button" id="btnKasirThermal58" onclick="setThermalSize('58mm')" class="btn btn-brand btn-xs">58 mm</button>
-                    <button type="button" id="btnKasirThermal80" onclick="setThermalSize('80mm')" class="btn btn-soft btn-xs">80 mm</button>
-                    <button type="button" id="btnKasirThermal110" onclick="setThermalSize('110mm')" class="btn btn-soft btn-xs">110 mm</button>
-                  </div>
-                </div>
-                <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--text-soft);cursor:pointer;">
-                  <input type="checkbox" id="chkManualAutoPrint" onchange="onToggleManualAutoPrint()" style="width:18px;height:18px;accent-color:var(--brand);" />
-                  <span>Printer thermal sudah terinstal (cetak otomatis lewat browser saat simpan)</span>
-                </label>
-              </div>
-            </div>
-
             <button id="btnSaveSaleMain" onclick="saveSaleTransaction()" class="btn btn-amber btn-block" style="font-size:16px;min-height:52px;">
               ✅ SIMPAN TRANSAKSI & CETAK STRUK
             </button>
@@ -1836,20 +1807,8 @@ body {
         </div>
 
         <div class="grid-split">
-          <!-- Kiri: Saldo Awal + Form Catat Uang Keluar -->
+          <!-- Kiri: Form Catat Uang Keluar (Saldo Awal ada di Pengaturan) -->
           <div class="stack">
-            <div class="card">
-              <div class="card-header">
-                <h3 class="card-title">🏦 Saldo Awal Kas Laci</h3>
-                <span id="openingDateBadge" class="badge badge-slate"></span>
-              </div>
-              <div class="input-row">
-                <input type="number" id="openingCashInput" class="input" step="1000" placeholder="Misal: 200000" />
-                <button onclick="saveOpeningCash()" class="btn btn-brand" style="min-width:120px;">Simpan</button>
-              </div>
-              <p class="helper-text">Masukkan uang modal awal di laci setiap pagi agar perhitungan sisa uang fisik harian cocok.</p>
-            </div>
-
             <div class="card card-accent">
               <div class="card-header">
                 <div>
@@ -1920,16 +1879,8 @@ body {
           </div>
 
           <div class="field">
-            <label class="field-label" for="buyRiceSelect" style="flex-wrap:wrap;gap:6px;">
-              <span>Pilih Jenis Beras (Dari Daftar)</span>
-              <button type="button" onclick="openManageRiceModal()" class="btn btn-amber-soft btn-xs" style="min-height:30px;padding:3px 10px;font-size:12.5px;">✏️ Edit / Hapus Daftar</button>
-            </label>
+            <label class="field-label" for="buyRiceSelect">Pilih Jenis Beras (Dari Daftar)</label>
             <select id="buyRiceSelect" onchange="onBuyRiceChange()" class="select"></select>
-            <div class="grid-3" style="margin-top:8px;">
-              <button type="button" onclick="openRiceModal()" class="btn btn-brand-soft btn-xs">+ Jenis Baru</button>
-              <button type="button" id="btnEditSelectedBuyRice" onclick="editSelectedBuyRice()" class="btn btn-amber-soft btn-xs">✏️ Edit Jenis</button>
-              <button type="button" id="btnDeleteSelectedBuyRice" onclick="deleteSelectedBuyRice()" class="btn btn-danger-soft btn-xs">🗑️ Hapus Jenis</button>
-            </div>
           </div>
 
           <div class="field" style="background:var(--brand-soft);border:1.5px dashed var(--brand);border-radius:12px;padding:10px 12px;">
@@ -1969,21 +1920,12 @@ body {
             <button type="button" onclick="setBuyKgPreset(50)" class="btn btn-soft btn-xs">50 kg</button>
           </div>
 
-          <div class="grid-2" style="margin-bottom:12px;">
-            <div>
-              <label class="field-label" for="buyLitersPerKgInput">
-                <span>Rasio Otomatis (L/kg)</span>
-                <span style="font-size:11px;color:var(--text-muted);">1L ≈ 0,8kg</span>
-              </label>
-              <input type="number" id="buyLitersPerKgInput" min="0.5" max="2" step="0.01" value="1.25" oninput="onBuyKgChange()" class="input" />
-            </div>
-            <div>
-              <label class="field-label" for="buyConvInput">
-                <span>Liter / Karung</span>
-                <span class="badge badge-brand">Otomatis</span>
-              </label>
-              <input type="number" id="buyConvInput" min="1" step="0.25" value="31.25" oninput="onBuyManualLiterChange()" class="input" style="background:var(--brand-soft);border-color:var(--brand);color:var(--brand-darker);" />
-            </div>
+          <div class="field" style="margin-bottom:12px;">
+            <label class="field-label" for="buyConvInput">
+              <span>Liter / Karung</span>
+              <span class="badge badge-brand">Otomatis</span>
+            </label>
+            <input type="number" id="buyConvInput" min="1" step="0.25" value="31.25" oninput="onBuyManualLiterChange()" class="input" style="background:var(--brand-soft);border-color:var(--brand);color:var(--brand-darker);" />
           </div>
 
           <!-- Total Konversi Otomatis untuk Seluruh Karung yang Dibeli -->
@@ -2246,15 +2188,13 @@ body {
                   <input type="number" id="icihPayQtyInput" min="1" step="1" value="1" oninput="updateIcihPaymentPreview()" class="input input-lg input-amber" />
                 </div>
                 <div>
-                  <label class="field-label" for="icihPaySpreadInput">Spread / Karung (Rp)</label>
-                  <input type="number" id="icihPaySpreadInput" min="0" step="500" value="5000" oninput="updateIcihPaymentPreview()" class="input input-lg" />
+                  <label class="field-label">Tombol Cepat</label>
+                  <div class="grid-3" style="height:48px;">
+                    <button type="button" onclick="setIcihPayQty(1)" class="btn btn-amber-soft btn-sm">1 Krg</button>
+                    <button type="button" onclick="setIcihPayQty(2)" class="btn btn-amber-soft btn-sm">2 Krg</button>
+                    <button type="button" onclick="setIcihPayQty(5)" class="btn btn-amber-soft btn-sm">5 Krg</button>
+                  </div>
                 </div>
-              </div>
-
-              <div class="grid-3" style="margin-bottom:10px;">
-                <button type="button" onclick="setIcihPayQty(1)" class="btn btn-amber-soft btn-sm">1 Krg</button>
-                <button type="button" onclick="setIcihPayQty(2)" class="btn btn-amber-soft btn-sm">2 Krg</button>
-                <button type="button" onclick="setIcihPayQty(5)" class="btn btn-amber-soft btn-sm">5 Krg</button>
               </div>
 
               <div class="field">
@@ -2303,9 +2243,8 @@ body {
             <div class="card-header">
               <div>
                 <h3 class="card-title">🏷️ Kotak Beras Eceran (Tipe Harga / Liter)</h3>
-                <p id="retailTierValSub" class="card-sub">Hasil mix beras — atur tipe harga jual per liter di warung</p>
+                <p id="retailTierValSub" class="card-sub">Stok beras eceran siap jual per tipe harga</p>
               </div>
-              <button id="btnAddTier" onclick="openTierModal()" class="btn btn-amber-soft btn-sm">+ Tipe Harga</button>
             </div>
 
             <div id="stokKpiValuation" class="kpi-grid kpi-grid-3" style="margin-bottom:14px;">
@@ -2334,9 +2273,8 @@ body {
             <div class="card-header">
               <div>
                 <h3 class="card-title">📦 Stok Karungan Utuh (Per Jenis Beras)</h3>
-                <p id="stockValuationSub" class="card-sub">Stok gudang untuk jual karungan atau dibuka ke kotak eceran</p>
+                <p id="stockValuationSub" class="card-sub">Stok 2 warung (Warung Girang & Warung Icih/Empud)</p>
               </div>
-              <button id="btnAddRice" onclick="openRiceModal()" class="btn btn-brand-soft btn-sm">+ Jenis Baru</button>
             </div>
 
             <div id="riceListContainer" class="list-stack"></div>
@@ -2544,9 +2482,6 @@ body {
             </div>
             <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;">
               <button onclick="exportDailyRecapCSV()" class="btn btn-brand-soft btn-xs">⬇️ Export CSV</button>
-              <button onclick="exportBackupJSON()" class="btn btn-soft btn-xs">💾 Backup JSON</button>
-              <button onclick="triggerImportJSON()" class="btn btn-soft btn-xs">📂 Restore</button>
-              <input type="file" id="importJsonFile" accept=".json" class="hidden" onchange="handleImportJSON(event)" />
             </div>
           </div>
           <div class="table-wrap">
@@ -2610,7 +2545,7 @@ body {
   </div> <!-- end #appShell -->
 
   <!-- ==================== MODAL TAMBAH / EDIT JENIS BERAS ==================== -->
-  <div id="riceModal" class="modal-backdrop hidden" style="z-index:65;">
+  <div id="riceModal" class="modal-backdrop hidden" style="z-index:66;">
     <div class="modal-panel">
       <div class="card-header">
         <h3 id="riceModalTitle" class="card-title" style="color:var(--brand-dark);">Tambah Jenis Beras</h3>
@@ -2684,12 +2619,12 @@ body {
   </div>
 
   <!-- ==================== MODAL KELOLA DAFTAR JENIS BERAS (EDIT / HAPUS) ==================== -->
-  <div id="manageRiceModal" class="modal-backdrop hidden">
+  <div id="manageRiceModal" class="modal-backdrop hidden" style="z-index:63;">
     <div class="modal-panel" style="max-width:480px;">
       <div class="card-header">
         <div>
           <h3 class="card-title" style="color:var(--brand-dark);">📋 Kelola Jenis Beras</h3>
-          <p class="card-sub">Edit nama/harga atau hapus jenis beras yang sudah tidak tersedia</p>
+          <p class="card-sub">Tambah, edit nama/harga, atau hapus jenis beras</p>
         </div>
         <button type="button" onclick="closeManageRiceModal()" class="btn btn-soft btn-xs">&times;</button>
       </div>
@@ -2701,8 +2636,26 @@ body {
     </div>
   </div>
 
+  <!-- ==================== MODAL KELOLA TIPE HARGA ECERAN (EDIT / HAPUS) ==================== -->
+  <div id="manageTierModal" class="modal-backdrop hidden" style="z-index:63;">
+    <div class="modal-panel" style="max-width:480px;">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title" style="color:#92400e;">🏷️ Kelola Tipe Harga Eceran</h3>
+          <p class="card-sub">Tambah, edit harga/modal mix, atau hapus kotak eceran</p>
+        </div>
+        <button type="button" onclick="closeManageTierModal()" class="btn btn-soft btn-xs">&times;</button>
+      </div>
+      <div id="manageTierListContainer" class="list-stack" style="max-height:55vh;overflow-y:auto;margin-bottom:14px;"></div>
+      <div class="grid-2">
+        <button type="button" onclick="closeManageTierModal()" class="btn btn-soft">Tutup</button>
+        <button type="button" onclick="openTierModal()" class="btn btn-amber">+ Tambah Tipe Harga</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL TAMBAH / EDIT TIPE HARGA ECERAN ==================== -->
-  <div id="tierModal" class="modal-backdrop hidden">
+  <div id="tierModal" class="modal-backdrop hidden" style="z-index:66;">
     <div class="modal-panel">
       <div class="card-header">
         <h3 id="tierModalTitle" class="card-title" style="color:#92400e;">Tambah Tipe Harga Eceran</h3>
@@ -2886,55 +2839,125 @@ body {
     </div>
   </div>
 
-  <!-- ==================== MODAL AKUN & KELOLA MULTI AKUN ==================== -->
+  <!-- ==================== PUSAT PENGATURAN (SEMUA PENGATURAN DISIMPAN DI SINI) ==================== -->
   <div id="accountModal" class="modal-backdrop hidden">
-    <div class="modal-panel" style="max-width:460px;">
+    <div class="modal-panel" style="max-width:480px;">
       <div class="card-header">
-        <h3 class="card-title" style="color:var(--brand-dark);">👤 Pengaturan Akun</h3>
+        <h3 class="card-title" style="color:var(--brand-dark);">⚙️ Pengaturan Aplikasi</h3>
         <button type="button" onclick="closeAccountModal()" class="btn btn-soft btn-xs">&times;</button>
       </div>
 
-      <div style="background:var(--brand-soft);border:1.5px solid var(--brand);border-radius:12px;padding:12px;margin-bottom:14px;">
+      <!-- 1. Info Akun Aktif -->
+      <div style="background:var(--brand-soft);border:1.5px solid var(--brand);border-radius:12px;padding:12px;margin-bottom:12px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <div>
-            <div style="font-size:11px;font-weight:800;color:var(--brand-dark);text-transform:uppercase;">Akun Sedang Aktif</div>
-            <div id="accModalName" style="font-size:18px;font-weight:900;color:var(--text);">-</div>
+            <div style="font-size:11.5px;font-weight:800;color:var(--brand-dark);text-transform:uppercase;">Akun Sedang Aktif</div>
+            <div id="accModalName" style="font-size:19px;font-weight:900;color:var(--text);">-</div>
           </div>
           <span id="accModalRoleBadge" class="role-pill-kasir">Kasir</span>
         </div>
-        <div id="accModalAccessInfo" style="font-size:12px;color:var(--text-soft);font-weight:600;margin-top:6px;"></div>
+        <div id="accModalAccessInfo" style="font-size:12.5px;color:var(--text-soft);font-weight:600;margin-top:6px;"></div>
       </div>
 
-      <!-- Ganti Password Sendiri -->
-      <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;">
-        <div style="font-size:13px;font-weight:800;color:var(--text);margin-bottom:8px;">🔑 Ganti Password Akun Ini</div>
+      <!-- 2. Pengaturan Saldo Awal Kas Laci (Kasir & Owner) -->
+      <div style="background:var(--surface-alt);border:1.5px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
+          <div style="font-size:14px;font-weight:800;color:var(--text);">🏦 Saldo Awal Kas Laci</div>
+          <span id="openingDateBadge" class="badge badge-slate"></span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="openingCashInput" class="input" step="1000" placeholder="Misal: 200000" />
+          <button type="button" onclick="saveOpeningCash()" class="btn btn-brand btn-sm" style="min-width:96px;">Simpan</button>
+        </div>
+        <div class="helper-text">Modal uang kembalian awal di laci pada tanggal aktif.</div>
+      </div>
+
+      <!-- 3. Pengaturan Printer Thermal (Kasir & Owner) -->
+      <div style="background:var(--surface-alt);border:1.5px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:14px;font-weight:800;color:var(--text);">🖨️ Pengaturan Printer Thermal</div>
+            <div id="kasirPrinterStatusText" style="font-size:12.5px;font-weight:800;color:var(--text-soft);margin-top:2px;">⚪ Printer Thermal Belum Terinstal</div>
+            <div id="kasirPrinterStatusSub" style="font-size:11.5px;font-weight:600;color:var(--text-muted);">Cukup simpan transaksi (tanpa cetak otomatis)</div>
+          </div>
+          <button type="button" id="btnConnectBtPrinter" onclick="connectBluetoothThermalPrinter()" class="btn btn-soft btn-xs" title="Hubungkan Printer Thermal Bluetooth">🔗 Bluetooth</button>
+        </div>
+        <div id="printerSettingsPanel" style="padding-top:8px;border-top:1px dashed var(--border-strong);display:flex;flex-direction:column;gap:8px;">
+          <div>
+            <div style="font-size:12px;font-weight:800;color:var(--text-soft);margin-bottom:5px;">Ukuran Kertas Thermal:</div>
+            <div class="grid-3">
+              <button type="button" id="btnKasirThermal58" onclick="setThermalSize('58mm')" class="btn btn-brand btn-xs">58 mm</button>
+              <button type="button" id="btnKasirThermal80" onclick="setThermalSize('80mm')" class="btn btn-soft btn-xs">80 mm</button>
+              <button type="button" id="btnKasirThermal110" onclick="setThermalSize('110mm')" class="btn btn-soft btn-xs">110 mm</button>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--text-soft);cursor:pointer;">
+            <input type="checkbox" id="chkManualAutoPrint" onchange="onToggleManualAutoPrint()" style="width:18px;height:18px;accent-color:var(--brand);" />
+            <span>Cetak otomatis lewat browser saat simpan transaksi</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 4. Master Data & Rumus Bisnis (Khusus Owner) -->
+      <div id="ownerSettingsSection" class="hidden" style="background:var(--brand-soft);border:1.5px solid #86efac;border-radius:12px;padding:12px;margin-bottom:12px;">
+        <div style="font-size:14px;font-weight:800;color:var(--brand-darker);margin-bottom:8px;">🌾 Master Beras, Harga & Rumus (Owner)</div>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <button type="button" onclick="openManageRiceModal()" class="btn btn-brand-soft btn-sm">📋 Kelola Jenis Beras</button>
+          <button type="button" onclick="openManageTierModal()" class="btn btn-amber-soft btn-sm">🏷️ Kelola Harga Ecer</button>
+        </div>
+        <div class="grid-2" style="padding-top:8px;border-top:1px dashed #86efac;">
+          <div>
+            <label class="field-label" for="buyLitersPerKgInput" style="font-size:12px;">Rasio kg → L</label>
+            <input type="number" id="buyLitersPerKgInput" min="0.5" max="2" step="0.01" value="1.25" oninput="onBuyKgChange()" class="input" style="min-height:40px;font-size:14px;" />
+          </div>
+          <div>
+            <label class="field-label" for="icihPaySpreadInput" style="font-size:12px;">Spread Icih (Rp/Krg)</label>
+            <input type="number" id="icihPaySpreadInput" min="0" step="500" value="5000" oninput="onIcihSpreadSettingChange()" class="input" style="min-height:40px;font-size:14px;" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Backup & Restore Database (Khusus Owner) -->
+      <div id="ownerBackupSection" class="hidden" style="background:var(--surface-alt);border:1.5px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;">
+        <div style="font-size:14px;font-weight:800;color:var(--text);margin-bottom:8px;">💾 Backup & Restore Database</div>
+        <div class="grid-3">
+          <button type="button" onclick="exportDailyRecapCSV()" class="btn btn-brand-soft btn-xs">⬇️ CSV</button>
+          <button type="button" onclick="exportBackupJSON()" class="btn btn-soft btn-xs">💾 Backup</button>
+          <button type="button" onclick="triggerImportJSON()" class="btn btn-amber-soft btn-xs">📂 Restore</button>
+        </div>
+        <input type="file" id="importJsonFile" accept=".json" class="hidden" onchange="handleImportJSON(event)" />
+      </div>
+
+      <!-- 6. Ganti Password Sendiri -->
+      <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;">
+        <div style="font-size:14px;font-weight:800;color:var(--text);margin-bottom:8px;">🔑 Ganti Password Akun Ini</div>
         <div class="grid-2" style="margin-bottom:8px;">
-          <input type="password" id="accOldPw" class="input" style="min-height:42px;font-size:13.5px;" placeholder="Password lama" />
-          <input type="password" id="accNewPw" class="input" style="min-height:42px;font-size:13.5px;" placeholder="Password baru" />
+          <input type="password" id="accOldPw" class="input" style="min-height:42px;font-size:14px;" placeholder="Password lama" />
+          <input type="password" id="accNewPw" class="input" style="min-height:42px;font-size:14px;" placeholder="Password baru" />
         </div>
         <button type="button" onclick="saveOwnPassword()" class="btn btn-brand-soft btn-sm btn-block">Simpan Password Baru</button>
       </div>
 
-      <!-- Manajemen Semua Akun (Khusus Owner Toko) -->
+      <!-- 7. Manajemen Semua Akun (Khusus Owner Toko) -->
       <div id="ownerUsersSection" class="hidden" style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:12px;padding:12px;margin-bottom:14px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
-          <div style="font-size:13.5px;font-weight:800;color:#92400e;">👑 Kelola Akun Toko (Khusus Owner)</div>
+          <div style="font-size:14px;font-weight:800;color:#92400e;">👑 Kelola Akun Toko (Khusus Owner)</div>
           <span id="ownerUsersCount" class="badge badge-amber">0 akun</span>
         </div>
         <div id="ownerUsersList" class="list-stack" style="margin-bottom:12px;"></div>
 
         <div style="padding-top:10px;border-top:1px dashed #f59e0b;">
-          <div style="font-size:12px;font-weight:800;color:#92400e;margin-bottom:6px;">➕ Tambah Akun Baru</div>
+          <div style="font-size:12.5px;font-weight:800;color:#92400e;margin-bottom:6px;">➕ Tambah Akun Baru</div>
           <div class="grid-2" style="margin-bottom:6px;">
-            <input type="text" id="newUserUsername" class="input" style="min-height:40px;font-size:13px;" placeholder="Username baru" autocapitalize="none" />
-            <input type="password" id="newUserPassword" class="input" style="min-height:40px;font-size:13px;" placeholder="Password (min 4)" />
+            <input type="text" id="newUserUsername" class="input" style="min-height:40px;font-size:13.5px;" placeholder="Username baru" autocapitalize="none" />
+            <input type="password" id="newUserPassword" class="input" style="min-height:40px;font-size:13.5px;" placeholder="Password (min 4)" />
           </div>
           <div class="grid-2" style="margin-bottom:8px;">
-            <select id="newUserRole" class="select" style="min-height:40px;font-size:13px;">
+            <select id="newUserRole" class="select" style="min-height:40px;font-size:13.5px;">
               <option value="kasir">Kasir</option>
               <option value="owner">Owner Toko</option>
             </select>
-            <input type="text" id="newUserLabel" class="input" style="min-height:40px;font-size:13px;" placeholder="Label (mis: Kasir Shift 2)" />
+            <input type="text" id="newUserLabel" class="input" style="min-height:40px;font-size:13.5px;" placeholder="Label (mis: Kasir Shift 2)" />
           </div>
           <button type="button" onclick="createNewAccount()" class="btn btn-amber btn-sm btn-block">+ Tambah Akun</button>
         </div>
@@ -3519,6 +3542,7 @@ function logoutUser(silent = false) {
   document.getElementById('receiptModal')?.classList.add('hidden');
   document.getElementById('riceModal')?.classList.add('hidden');
   document.getElementById('manageRiceModal')?.classList.add('hidden');
+  document.getElementById('manageTierModal')?.classList.add('hidden');
   document.getElementById('tierModal')?.classList.add('hidden');
   document.getElementById('cashOutModal')?.classList.add('hidden');
   document.getElementById('openBagEditModal')?.classList.add('hidden');
@@ -3603,6 +3627,11 @@ async function openAccountModal() {
 
   const ownerSec = document.getElementById('ownerUsersSection');
   if (ownerSec) ownerSec.classList.toggle('hidden', !owner);
+  document.getElementById('ownerSettingsSection')?.classList.toggle('hidden', !owner);
+  document.getElementById('ownerBackupSection')?.classList.toggle('hidden', !owner);
+
+  renderPrinterStatusUI();
+  renderKasView();
 
   if (owner) {
     if (isServerOnline && !forceOfflineMode) {
@@ -4489,6 +4518,7 @@ function refreshAllViews() {
   renderRetailTierList();
   renderRiceList();
   renderManageRiceModalList();
+  renderManageTierModalList();
   renderReportView();
 }
 
@@ -6031,16 +6061,13 @@ function renderOpenBagBoard() {
             Gudang: <b style="color:var(--brand-dark);">${formatNum(bags)} Krg</b> • 1 Krg (${formatNum(kgBag)}kg) = <b>+${formatNum(litBag)} L</b>${owner ? ` • Modal ${formatRp(costL)}/L` : ''}
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-          <button
-            type="button"
-            onclick="event.stopPropagation(); performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung ke ${escapeHtml(targetLabel)}')"
-            ${canOpen ? '' : 'disabled style="opacity:0.4;"'}
-            class="btn btn-amber-soft btn-xs"
-          >✂️ Buka 1 Krg</button>
-          ${owner ? `<button type="button" onclick="event.stopPropagation(); openRiceModal('${escapeHtml(r.id)}')" class="btn btn-soft btn-xs" style="padding:5px 8px;" title="Edit Jenis Beras">✏️</button>` : ''}
-          ${owner ? `<button type="button" onclick="event.stopPropagation(); deleteRiceType('${escapeHtml(r.id)}')" class="btn btn-danger-soft btn-xs" style="padding:5px 8px;" title="Hapus Jenis Beras">🗑️</button>` : ''}
-        </div>
+        <button
+          type="button"
+          onclick="event.stopPropagation(); performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung ke ${escapeHtml(targetLabel)}')"
+          ${canOpen ? '' : 'disabled style="opacity:0.4;"'}
+          class="btn btn-amber-soft btn-xs"
+          style="flex-shrink:0;"
+        >✂️ Buka 1 Krg</button>
       </div>
     `;
   }).join('');
@@ -6662,6 +6689,13 @@ function setIcihPayMethod(method) {
   document.getElementById('icihPayMethodTransfer')?.classList.toggle('active', icihPaymentMethod === 'transfer');
 }
 
+function onIcihSpreadSettingChange() {
+  const el = document.getElementById('icihPaySpreadInput');
+  const val = Math.max(0, Math.round(Number(el?.value) || 0));
+  try { localStorage.setItem('duta_beras_icih_spread', String(val)); } catch (e) {}
+  updateIcihPaymentPreview();
+}
+
 function updateIcihPaymentPreview() {
   const sel = document.getElementById('icihPayRiceSelect');
   const omzetEl = document.getElementById('icihPayPreviewOmzet');
@@ -6919,11 +6953,6 @@ function renderRetailTierList() {
             </div>
             <div style="font-size:12px;color:var(--text-muted);font-weight:600;">${escapeHtml(t.mixNotes || 'Belum ada catatan mix')}</div>
           </div>
-          ${owner ? `
-          <div style="display:flex;gap:6px;">
-            <button type="button" onclick="openTierModal('${escapeHtml(t.id)}')" class="btn btn-soft btn-xs">Edit</button>
-            <button type="button" onclick="deleteRetailTier('${escapeHtml(t.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
-          </div>` : ''}
         </div>
         <div class="rice-metrics">
           <div class="rice-metric amber">
@@ -7091,8 +7120,6 @@ function renderRiceList() {
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" onclick="performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung dari daftar stok')" ${canOpen ? '' : 'disabled style="opacity:0.45;"'} class="btn btn-amber-soft btn-xs">✂️ Buka 1 Krg</button>
-            ${owner ? `<button type="button" onclick="openRiceModal('${escapeHtml(r.id)}')" class="btn btn-brand-soft btn-xs">✏️ Edit</button>` : ''}
-            ${owner ? `<button type="button" onclick="deleteRiceType('${escapeHtml(r.id)}')" class="btn btn-danger-soft btn-xs">🗑️ Hapus</button>` : ''}
           </div>
         </div>
         <div class="rice-metrics">
@@ -7210,6 +7237,46 @@ function openManageRiceModal() {
 
 function closeManageRiceModal() {
   document.getElementById('manageRiceModal')?.classList.add('hidden');
+}
+
+function openManageTierModal() {
+  if (!isOwnerUser()) {
+    showToast('🔒 Pengelolaan tipe harga eceran khusus Owner Toko');
+    return;
+  }
+  renderManageTierModalList();
+  document.getElementById('manageTierModal')?.classList.remove('hidden');
+}
+
+function closeManageTierModal() {
+  document.getElementById('manageTierModal')?.classList.add('hidden');
+}
+
+function renderManageTierModalList() {
+  const container = document.getElementById('manageTierListContainer');
+  if (!container) return;
+  const list = state.retailTiers || [];
+  if (list.length === 0) {
+    container.innerHTML = '<div class="empty-state">Belum ada tipe harga eceran. Klik "+ Tambah Tipe Harga".</div>';
+    return;
+  }
+  container.innerHTML = list.map(t => `
+    <div class="item-row" style="flex-direction:column;align-items:stretch;gap:8px;padding:11px 12px;">
+      <div style="min-width:0;">
+        <div class="item-title" style="font-size:15.5px;">
+          🏷️ ${escapeHtml(t.name)}
+          <span class="badge badge-amber">${formatRp(t.pricePerLiter)}/L</span>
+        </div>
+        <div class="item-sub" style="font-size:13px;">
+          Kotak: <b>${formatNum(t.stockLiters)} L</b> • Modal Mix: ${formatRp(t.avgCostPerLiter)}/L
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;padding-top:6px;border-top:1px dashed var(--border);">
+        <button type="button" onclick="openTierModal('${escapeHtml(t.id)}')" class="btn btn-amber-soft btn-xs">✏️ Edit</button>
+        <button type="button" onclick="deleteRetailTier('${escapeHtml(t.id)}')" class="btn btn-danger-soft btn-xs">🗑️ Hapus</button>
+      </div>
+    </div>
+  `).join('');
 }
 
 function renderManageRiceModalList() {
@@ -7990,6 +8057,12 @@ window.addEventListener('DOMContentLoaded', () => {
   const weekStart = parseDateLocal(todayStr);
   weekStart.setDate(weekStart.getDate() - 6);
   reportStartDate = getLocalDateStr(weekStart);
+
+  try {
+    const savedSpread = localStorage.getItem('duta_beras_icih_spread');
+    const spreadEl = document.getElementById('icihPaySpreadInput');
+    if (savedSpread !== null && spreadEl) spreadEl.value = savedSpread;
+  } catch (e) {}
 
   syncAllDateInputs();
   startLiveClock();
