@@ -42,12 +42,18 @@ Tersimpan otomatis per tanggal (`dailyStockSnapshots[YYYY-MM-DD]`):
   - `Laba Harian = Total Penjualan − Total Modal (HPP) − Pengeluaran Kas Harian (Operasional)`
 - **Estimasi Uang di Laci:**
   - `Modal Awal Laci + Penjualan Tunai − Total Kas Keluar`
+- **Tombol Edit Catatan Uang Kas Keluar:** Tersedia di tab **Kas Keluar** dan sub-tab riwayat **Kas Keluar** (dapat mengubah tanggal, kategori, nominal, dan keterangan dengan perhitungan ulang otomatis).
 
-### 6. Sistem Penanggalan
+### 6. Sistem Multi Akun (Kasir & Owner Toko)
+- Dilengkapi halaman login khusus layar HP, sesi token HMAC di server lokal & hash SHA-256 di mode offline `localStorage`, serta pencatatan nama petugas di struk & riwayat.
+- **Akun Kasir (`encum`):** Hanya diizinkan mengakses **2 menu**: **Kasir** dan **Kas Keluar** (catat & edit). Informasi modal/HPP, laba, belanja supplier, stok/buka karung, dan rekap disembunyikan serta diblokir di server (`HTTP 403`).
+- **Akun Owner Toko (`Tika`):** Akses penuh ke **semua 4 menu** (**Kasir**, **Kas Keluar**, **Beli & Stok**, **Rekap & Laba**), backup/restore, serta **Kelola Akun** (tambah akun, reset password, hapus akun).
+
+### 7. Sistem Penanggalan
 - Jam & tanggal real-time di header dengan pergantian otomatis tengah malam.
 - Pemilih tanggal aktif global, input tanggal pada semua form (Kasir, Kas Keluar, Belanja Supplier, Buka Karung), serta filter **Rentang Tanggal** (`Dari – Sampai`) pada tab Rekap & Laba.
 
-### 7. Struk & Printer Thermal (3 Ukuran + Auto-Print)
+### 8. Struk & Printer Thermal (3 Ukuran + Auto-Print)
 - **Header Struk:**
   - `DUTA BERAS SRIKANDI`
   - `Pajagan Girang, Ciepteui. Kec. Kabandungan`

@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "storeName": "DUTA BERAS SRIKANDI",
   "riceTypes": [
     {
@@ -108,7 +108,7 @@
   "dailyCashOpenings": {},
   "dailyStockSnapshots": {
     "2026-12-27": {
-      "updatedAt": "13:34",
+      "updatedAt": "14:12",
       "totalBags": 14,
       "totalLiters": 125,
       "totalBagsValue": 4625000,
@@ -222,5 +222,21 @@
         }
       ]
     }
-  }
+  },
+  "users": [
+    {
+      "id": "u_owner",
+      "username": "Tika",
+      "role": "owner",
+      "label": "Owner Toko",
+      "passwordHash": "a5e8f68a846dbc6c88c28d6ea68f98de3f64f8f8f218354b30d9204c039f97ce"
+    },
+    {
+      "id": "u_kasir",
+      "username": "encum",
+      "role": "kasir",
+      "label": "Kasir",
+      "passwordHash": "cc4a7191622605b20ad0865ea7fa873b9e2fb44086bd9144add4977db661a252"
+    }
+  ]
 }

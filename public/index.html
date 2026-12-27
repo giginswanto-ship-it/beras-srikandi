@@ -4,9 +4,45 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DUTA BERAS SRIKANDI — Kasir, Kas Harian & Rekap Laba</title>
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
-<body>
+<body class="is-logged-out">
+
+  <!-- ==================== LOGIN SCREEN (MULTI AKUN) ==================== -->
+  <div id="loginScreen" class="login-screen">
+    <form class="login-card" onsubmit="handleLoginSubmit(event)">
+      <div class="login-brand">
+        <div class="login-logo">🌾</div>
+        <h1 class="login-title">DUTA BERAS SRIKANDI</h1>
+        <p class="login-addr">Pajagan Girang, Ciepteui. Kec. Kabandungan</p>
+        <span class="login-role-pill">🔐 LOGIN MULTI AKUN • KASIR & OWNER</span>
+      </div>
+
+      <div id="loginError" class="login-error hidden"></div>
+
+      <div class="field">
+        <label class="field-label" for="loginUsername">👤 Username</label>
+        <input type="text" id="loginUsername" class="input" placeholder="Masukkan username..." autocomplete="username" autocapitalize="none" required />
+      </div>
+
+      <div class="field" style="margin-bottom:16px;">
+        <label class="field-label" for="loginPassword">🔑 Password</label>
+        <div class="pw-input-wrap">
+          <input type="password" id="loginPassword" class="input" placeholder="Masukkan password..." autocomplete="current-password" required />
+          <button type="button" id="btnToggleLoginPw" onclick="toggleLoginPasswordVisibility()" class="pw-toggle-btn" title="Tampilkan / Sembunyikan Password">👁️</button>
+        </div>
+      </div>
+
+      <button type="submit" id="btnLoginSubmit" class="btn btn-brand btn-block" style="font-size:16px;">🔐 MASUK APLIKASI</button>
+
+      <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);text-align:center;font-size:11.5px;color:var(--text-muted);font-weight:600;line-height:1.5;">
+        Masuk sebagai <b>Kasir</b> (Menu Kasir & Kas Keluar)<br/>atau <b>Owner Toko</b> (Akses Semua Menu).
+      </div>
+    </form>
+  </div>
+
+  <!-- ==================== APP SHELL (TAMPIL SETELAH LOGIN) ==================== -->
+  <div id="appShell" class="hidden">
 
   <!-- ==================== HEADER ==================== -->
   <header class="app-header">
@@ -27,6 +63,21 @@
           <div id="headerDate">📅 -</div>
           <div id="headerClock" style="font-size:10px;color:#bbf7d0;font-weight:700;">--:--:--</div>
         </button>
+      </div>
+    </div>
+
+    <!-- Bar Akun Aktif (Multi Akun: Kasir / Owner Toko) -->
+    <div class="account-strip no-print">
+      <div class="account-strip-inner">
+        <div class="account-user-info">
+          <span id="headerAccountIcon" style="font-size:15px;">👤</span>
+          <span id="headerAccountName" class="account-name">-</span>
+          <span id="headerAccountRoleBadge" class="role-pill-kasir">Kasir</span>
+        </div>
+        <div class="account-actions">
+          <button type="button" onclick="openAccountModal()" class="account-mini-btn">⚙️ Akun</button>
+          <button type="button" onclick="logoutUser()" class="account-mini-btn logout">🚪 Keluar</button>
+        </div>
       </div>
     </div>
 
@@ -59,7 +110,7 @@
           <span id="pulseCashOutLabel" class="pulse-label">Kas Keluar Hari Ini</span>
           <span id="pulseCashOut" class="pulse-val rose">Rp 0</span>
         </div>
-        <div class="pulse-item">
+        <div id="pulseProfitItem" class="pulse-item">
           <span class="pulse-label">Perkiraan Laba Harian</span>
           <span id="pulseNetProfit" class="pulse-val amber">Rp 0</span>
           <span style="font-size:10px;color:#d1fae5;font-weight:600;">Jual − Modal − Kas</span>
@@ -68,7 +119,7 @@
           <span class="pulse-label">Est. Uang Laci</span>
           <span id="pulseDrawer" class="pulse-val">Rp 0</span>
         </div>
-        <div class="pulse-item pulse-item-stock">
+        <div id="pulseStockItem" class="pulse-item pulse-item-stock">
           <span class="pulse-label">Stok & Perkiraan Nilai</span>
           <span id="pulseStockVal" class="pulse-val" style="color:#86efac;">Rp 0</span>
           <span id="pulseStockQty" style="font-size:10.5px;color:#d1fae5;font-weight:700;">0 Krg • 0 L</span>
@@ -181,7 +232,7 @@
                 <div class="meta-label">Subtotal Item</div>
                 <div id="kasirItemSubtotal" class="big-num brand">Rp 0</div>
               </div>
-              <div style="text-align:right;">
+              <div id="kasirItemProfitWrap" style="text-align:right;">
                 <div class="meta-label">Laba Kotor Item</div>
                 <div id="kasirItemProfit" class="big-num amber" style="font-size:19px;">Rp 0</div>
               </div>
@@ -415,8 +466,8 @@
     <!-- ============================================================ -->
     <section id="view-stok" class="hidden">
       <div class="grid-split">
-        <!-- Kiri: Form Belanja dari Supplier -->
-        <div class="card card-accent">
+        <!-- Kiri: Form Belanja dari Supplier (Khusus Owner) -->
+        <div id="buySupplierCard" class="card card-accent">
           <div class="card-header">
             <div>
               <h2 class="card-title" style="color:var(--brand-dark);">🚚 Belanja dari Supplier</h2>
@@ -627,10 +678,10 @@
                 <h3 class="card-title">🏷️ Kotak Beras Eceran (Tipe Harga / Liter)</h3>
                 <p id="retailTierValSub" class="card-sub">Hasil mix beras — atur tipe harga jual per liter di warung</p>
               </div>
-              <button onclick="openTierModal()" class="btn btn-amber-soft btn-sm">+ Tipe Harga</button>
+              <button id="btnAddTier" onclick="openTierModal()" class="btn btn-amber-soft btn-sm">+ Tipe Harga</button>
             </div>
 
-            <div class="kpi-grid kpi-grid-3" style="margin-bottom:14px;">
+            <div id="stokKpiValuation" class="kpi-grid kpi-grid-3" style="margin-bottom:14px;">
               <div class="kpi-card">
                 <div class="meta-label">Stok Karungan</div>
                 <div id="stokSumBags" class="kpi-val" style="color:var(--brand-dark);font-size:16px;">0 Karung</div>
@@ -658,7 +709,7 @@
                 <h3 class="card-title">📦 Stok Karungan Utuh (Per Jenis Beras)</h3>
                 <p id="stockValuationSub" class="card-sub">Stok gudang untuk jual karungan atau dibuka ke kotak eceran</p>
               </div>
-              <button onclick="openRiceModal()" class="btn btn-brand-soft btn-sm">+ Jenis Baru</button>
+              <button id="btnAddRice" onclick="openRiceModal()" class="btn btn-brand-soft btn-sm">+ Jenis Baru</button>
             </div>
 
             <div id="riceListContainer" class="list-stack"></div>
@@ -921,7 +972,7 @@
       </button>
       <button onclick="switchTab('stok')" id="bnav-stok" class="bnav-btn">
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-        <span>Beli & Stok</span>
+        <span id="bnavStokLabel">Beli & Stok</span>
       </button>
       <button onclick="switchTab('laporan')" id="bnav-laporan" class="bnav-btn">
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -929,6 +980,7 @@
       </button>
     </div>
   </nav>
+  </div> <!-- end #appShell -->
 
   <!-- ==================== MODAL TAMBAH / EDIT JENIS BERAS ==================== -->
   <div id="riceModal" class="modal-backdrop hidden">
@@ -1046,6 +1098,49 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL EDIT CATATAN UANG KELUAR ==================== -->
+  <div id="cashOutModal" class="modal-backdrop hidden">
+    <div class="modal-panel">
+      <div class="card-header">
+        <h3 class="card-title" style="color:var(--danger);">✏️ Edit Catatan Uang Keluar</h3>
+        <button type="button" onclick="closeCashOutModal()" class="btn btn-soft btn-xs">&times;</button>
+      </div>
+      <input type="hidden" id="editCashOutId" />
+
+      <div class="field">
+        <label class="field-label" for="mCashOutDate">📅 Tanggal Pengeluaran</label>
+        <input type="date" id="mCashOutDate" class="input" />
+      </div>
+
+      <div class="field">
+        <label class="field-label">Kategori Pengeluaran</label>
+        <div id="mCashOutCategoryGrid" class="cat-grid"></div>
+        <div id="mCashOutImpactHint" class="helper-text" style="margin-top:6px;font-weight:700;"></div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="mCashOutAmount">Nominal Uang Keluar (Rp)</label>
+        <input type="number" id="mCashOutAmount" class="input input-lg" step="500" placeholder="0" />
+        <div class="grid-4" style="margin-top:8px;">
+          <button type="button" onclick="setEditCashOutPreset(10000)" class="btn btn-soft btn-xs">10rb</button>
+          <button type="button" onclick="setEditCashOutPreset(20000)" class="btn btn-soft btn-xs">20rb</button>
+          <button type="button" onclick="setEditCashOutPreset(50000)" class="btn btn-soft btn-xs">50rb</button>
+          <button type="button" onclick="setEditCashOutPreset(100000)" class="btn btn-soft btn-xs">100rb</button>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom:16px;">
+        <label class="field-label" for="mCashOutNote">Keterangan Pengeluaran</label>
+        <input type="text" id="mCashOutNote" class="input" placeholder="Misal: Plastik 1kg & 5kg, bensin, kuli bongkar" />
+      </div>
+
+      <div class="grid-2">
+        <button type="button" onclick="closeCashOutModal()" class="btn btn-soft">Batal</button>
+        <button type="button" onclick="saveCashOutEdit()" class="btn btn-brand">💾 Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL STRUK TRANSAKSI (3 UKURAN THERMAL) ==================== -->
   <div id="receiptModal" class="modal-backdrop hidden">
     <div class="modal-panel" style="max-width:460px;">
@@ -1086,9 +1181,70 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL AKUN & KELOLA MULTI AKUN ==================== -->
+  <div id="accountModal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="max-width:460px;">
+      <div class="card-header">
+        <h3 class="card-title" style="color:var(--brand-dark);">👤 Pengaturan Akun</h3>
+        <button type="button" onclick="closeAccountModal()" class="btn btn-soft btn-xs">&times;</button>
+      </div>
+
+      <div style="background:var(--brand-soft);border:1.5px solid var(--brand);border-radius:12px;padding:12px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:var(--brand-dark);text-transform:uppercase;">Akun Sedang Aktif</div>
+            <div id="accModalName" style="font-size:18px;font-weight:900;color:var(--text);">-</div>
+          </div>
+          <span id="accModalRoleBadge" class="role-pill-kasir">Kasir</span>
+        </div>
+        <div id="accModalAccessInfo" style="font-size:12px;color:var(--text-soft);font-weight:600;margin-top:6px;"></div>
+      </div>
+
+      <!-- Ganti Password Sendiri -->
+      <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;">
+        <div style="font-size:13px;font-weight:800;color:var(--text);margin-bottom:8px;">🔑 Ganti Password Akun Ini</div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <input type="password" id="accOldPw" class="input" style="min-height:42px;font-size:13.5px;" placeholder="Password lama" />
+          <input type="password" id="accNewPw" class="input" style="min-height:42px;font-size:13.5px;" placeholder="Password baru" />
+        </div>
+        <button type="button" onclick="saveOwnPassword()" class="btn btn-brand-soft btn-sm btn-block">Simpan Password Baru</button>
+      </div>
+
+      <!-- Manajemen Semua Akun (Khusus Owner Toko) -->
+      <div id="ownerUsersSection" class="hidden" style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:12px;padding:12px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
+          <div style="font-size:13.5px;font-weight:800;color:#92400e;">👑 Kelola Akun Toko (Khusus Owner)</div>
+          <span id="ownerUsersCount" class="badge badge-amber">0 akun</span>
+        </div>
+        <div id="ownerUsersList" class="list-stack" style="margin-bottom:12px;"></div>
+
+        <div style="padding-top:10px;border-top:1px dashed #f59e0b;">
+          <div style="font-size:12px;font-weight:800;color:#92400e;margin-bottom:6px;">➕ Tambah Akun Baru</div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <input type="text" id="newUserUsername" class="input" style="min-height:40px;font-size:13px;" placeholder="Username baru" autocapitalize="none" />
+            <input type="password" id="newUserPassword" class="input" style="min-height:40px;font-size:13px;" placeholder="Password (min 4)" />
+          </div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <select id="newUserRole" class="select" style="min-height:40px;font-size:13px;">
+              <option value="kasir">Kasir</option>
+              <option value="owner">Owner Toko</option>
+            </select>
+            <input type="text" id="newUserLabel" class="input" style="min-height:40px;font-size:13px;" placeholder="Label (mis: Kasir Shift 2)" />
+          </div>
+          <button type="button" onclick="createNewAccount()" class="btn btn-amber btn-sm btn-block">+ Tambah Akun</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <button type="button" onclick="closeAccountModal()" class="btn btn-soft">Tutup</button>
+        <button type="button" onclick="logoutUser()" class="btn btn-danger">🚪 Keluar / Ganti Akun</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notifikasi -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

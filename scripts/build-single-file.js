@@ -35,6 +35,11 @@ body {
 
 // 2. Convert app.js into pure standalone localStorage mode (no network /api calls, zero 404s)
 js = js.replace(
+  /let forceOfflineMode = false;/,
+  `let forceOfflineMode = true;`
+);
+
+js = js.replace(
   /function setConnectionStatus\(online\) \{[\s\S]*?\n\}/,
   `function setConnectionStatus() {
   isServerOnline = false;
@@ -42,20 +47,6 @@ js = js.replace(
   const txt = document.getElementById('connectionText');
   if (pill) pill.classList.remove('offline');
   if (txt) txt.textContent = 'Tersimpan di HP';
-}`
-);
-
-js = js.replace(
-  /async function syncStateFromServer\(\) \{[\s\S]*?refreshAllViews\(\);\n\}/,
-  `async function syncStateFromServer() {
-  state = loadLocalCache();
-  setConnectionStatus(false);
-  if (!state.retailTiers.some(t => t.id === selectedRetailTierId) && state.retailTiers[0]) {
-    selectedRetailTierId = state.retailTiers[0].id;
-  }
-  renderPrinterStatusUI();
-  saveLocalCache();
-  refreshAllViews();
 }`
 );
 

@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 const { execFile } = require('child_process');
 
 const PORT = process.env.PORT || 3000;
@@ -20,6 +21,127 @@ const EXPENSE_CATEGORIES = [
 
 const DEFAULT_KG_PER_BAG = 25;
 const DEFAULT_LITERS_PER_KG = 1.25; // 1 liter beras ≈ 0,8 kg => 1 kg = 1,25 liter (25 kg = 31,25 liter)
+
+function hashUserPassword(username, password) {
+  const normUser = String(username || '').trim().toLowerCase();
+  return crypto
+    .createHash('sha256')
+    .update(`DBS_AUTH_V1:${normUser}:${String(password || '')}`)
+    .digest('hex');
+}
+
+function getDefaultUsers() {
+  return [
+    {
+      id: 'u_owner',
+      username: 'Tika',
+      role: 'owner',
+      label: 'Owner Toko',
+      passwordHash: hashUserPassword('Tika', '220717')
+    },
+    {
+      id: 'u_kasir',
+      username: 'encum',
+      role: 'kasir',
+      label: 'Kasir',
+      passwordHash: hashUserPassword('encum', '123123')
+    }
+  ];
+}
+
+function normalizeUser(u) {
+  const username = String(u.username || '').trim();
+  const role = u.role === 'owner' ? 'owner' : 'kasir';
+  const label = String(u.label || (role === 'owner' ? 'Owner Toko' : 'Kasir')).trim();
+  const passwordHash = u.passwordHash
+    ? String(u.passwordHash)
+    : hashUserPassword(username, u.password || '');
+  return {
+    id: u.id || ('u_' + Date.now() + '_' + Math.floor(Math.random() * 1000)),
+    username,
+    role,
+    label,
+    passwordHash
+  };
+}
+
+function toPublicUser(u) {
+  return {
+    id: u.id,
+    username: u.username,
+    role: u.role,
+    label: u.label || (u.role === 'owner' ? 'Owner Toko' : 'Kasir')
+  };
+}
+
+function createAuthToken(user, secret) {
+  const payload = Buffer.from(JSON.stringify({
+    uid: user.id,
+    username: user.username,
+    role: user.role,
+    iat: Date.now()
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(payload).digest('hex');
+  return `${payload}.${sig}`;
+}
+
+function verifyAuthFromRequest(req, db) {
+  const hdr = String(req.headers.authorization || '');
+  if (!hdr.startsWith('Bearer ')) return null;
+  const token = hdr.slice(7).trim();
+  const dotIdx = token.indexOf('.');
+  if (dotIdx <= 0) return null;
+  const payload = token.slice(0, dotIdx);
+  const sig = token.slice(dotIdx + 1);
+  const expected = crypto.createHmac('sha256', db.authSecret).update(payload).digest('hex');
+  if (sig.length !== expected.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const user = (db.users || []).find(u => u.id === parsed.uid);
+    return user ? toPublicUser(user) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function sanitizeStateForKasir(db) {
+  return {
+    version: db.version,
+    storeName: db.storeName,
+    riceTypes: (db.riceTypes || []).map(r => ({
+      ...r,
+      costPerBag: 0
+    })),
+    retailTiers: (db.retailTiers || []).map(t => ({
+      ...t,
+      avgCostPerLiter: 0
+    })),
+    sales: (db.sales || []).map(s => ({
+      ...s,
+      totalCost: 0,
+      totalProfit: 0,
+      items: (s.items || []).map(it => ({
+        ...it,
+        costPerUnit: 0,
+        totalCost: 0,
+        profit: 0
+      }))
+    })),
+    purchases: [],
+    bagOpens: (db.bagOpens || []).map(b => ({
+      ...b,
+      addedValue: 0,
+      prevAvgCost: 0,
+      newAvgCost: 0
+    })),
+    cashOuts: db.cashOuts || [],
+    dailyCashOpenings: db.dailyCashOpenings || {},
+    dailyStockSnapshots: {},
+    expenseCategories: EXPENSE_CATEGORIES,
+    dailyRecaps: []
+  };
+}
 
 const DEFAULT_DB = {
   version: 4,
@@ -129,7 +251,9 @@ const DEFAULT_DB = {
   bagOpens: [],
   cashOuts: [],
   dailyCashOpenings: {},
-  dailyStockSnapshots: {}
+  dailyStockSnapshots: {},
+  authSecret: crypto.randomBytes(24).toString('hex'),
+  users: getDefaultUsers()
 };
 
 function normalizeTier(t) {
@@ -237,8 +361,11 @@ function ensureDb() {
 function normalizeDb(data) {
   const base = JSON.parse(JSON.stringify(DEFAULT_DB));
   if (!data || typeof data !== 'object') return base;
+  const users = Array.isArray(data.users) && data.users.length > 0
+    ? data.users.map(normalizeUser).filter(u => u.username)
+    : getDefaultUsers();
   return {
-    version: 4,
+    version: 5,
     storeName: data.storeName || base.storeName,
     riceTypes: Array.isArray(data.riceTypes) ? data.riceTypes.map(normalizeRice) : base.riceTypes,
     retailTiers: Array.isArray(data.retailTiers) && data.retailTiers.length > 0
@@ -253,7 +380,11 @@ function normalizeDb(data) {
       : {},
     dailyStockSnapshots: data.dailyStockSnapshots && typeof data.dailyStockSnapshots === 'object'
       ? data.dailyStockSnapshots
-      : {}
+      : {},
+    authSecret: typeof data.authSecret === 'string' && data.authSecret.length >= 16
+      ? data.authSecret
+      : base.authSecret,
+    users
   };
 }
 
@@ -521,7 +652,7 @@ const server = http.createServer(async (req, res) => {
   // CORS headers for flexibility
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
     res.end();
@@ -534,6 +665,146 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, serverTime: new Date().toISOString(), localDate: getLocalDateStr() });
     }
 
+    // --- Auth Routes (Multi-Akun Kasir & Owner Toko) ---
+    if (pathname === '/api/auth/login' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const username = String(body.username || '').trim();
+      const password = String(body.password || '');
+      if (!username || !password) {
+        return sendJson(res, 400, { error: 'Username dan password wajib diisi' });
+      }
+      let db = readDb();
+      // Pastikan authSecret & users tersimpan di disk agar token bertahan setelah restart
+      if (!fs.existsSync(DB_FILE) || !JSON.parse(fs.readFileSync(DB_FILE, 'utf8')).authSecret) {
+        db = writeDb(db);
+      }
+      const user = (db.users || []).find(u => u.username.toLowerCase() === username.toLowerCase());
+      const expectedHash = hashUserPassword(user ? user.username : username, password);
+      if (!user || user.passwordHash !== expectedHash) {
+        return sendJson(res, 401, { error: 'Username atau password salah!' });
+      }
+      const token = createAuthToken(user, db.authSecret);
+      return sendJson(res, 200, { token, user: toPublicUser(user) });
+    }
+
+    if (pathname === '/api/auth/me' && req.method === 'GET') {
+      const db = readDb();
+      const authUser = verifyAuthFromRequest(req, db);
+      if (!authUser) return sendJson(res, 401, { error: 'Sesi login tidak valid atau telah berakhir' });
+      return sendJson(res, 200, { authenticated: true, user: authUser });
+    }
+
+    if (pathname === '/api/auth/change-password' && req.method === 'POST') {
+      const db = readDb();
+      const authUser = verifyAuthFromRequest(req, db);
+      if (!authUser) return sendJson(res, 401, { error: 'Silakan login terlebih dahulu' });
+      const body = await parseJsonBody(req);
+      const oldPassword = String(body.oldPassword || '');
+      const newPassword = String(body.newPassword || '');
+      if (!oldPassword || newPassword.length < 4) {
+        return sendJson(res, 400, { error: 'Password baru minimal 4 karakter' });
+      }
+      const user = db.users.find(u => u.id === authUser.id);
+      if (!user || user.passwordHash !== hashUserPassword(user.username, oldPassword)) {
+        return sendJson(res, 400, { error: 'Password lama tidak sesuai' });
+      }
+      user.passwordHash = hashUserPassword(user.username, newPassword);
+      writeDb(db);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // Semua endpoint /api/* lainnya wajib login
+    let authUser = null;
+    if (pathname.startsWith('/api/')) {
+      const authDb = readDb();
+      authUser = verifyAuthFromRequest(req, authDb);
+      if (!authUser) {
+        return sendJson(res, 401, { error: 'Silakan login terlebih dahulu' });
+      }
+    }
+    const isOwner = Boolean(authUser && authUser.role === 'owner');
+    const denyIfNotOwner = () => {
+      if (!isOwner) {
+        sendJson(res, 403, { error: 'Akses ditolak: fitur ini khusus Owner Toko' });
+        return true;
+      }
+      return false;
+    };
+
+    // --- User Management (Khusus Owner Toko) ---
+    if (pathname === '/api/users' && req.method === 'GET') {
+      if (denyIfNotOwner()) return;
+      const db = readDb();
+      return sendJson(res, 200, { users: (db.users || []).map(toPublicUser) });
+    }
+
+    if (pathname === '/api/users' && req.method === 'POST') {
+      if (denyIfNotOwner()) return;
+      const body = await parseJsonBody(req);
+      const username = String(body.username || '').trim();
+      const password = String(body.password || '');
+      const role = body.role === 'owner' ? 'owner' : 'kasir';
+      const label = String(body.label || (role === 'owner' ? 'Owner Toko' : 'Kasir')).trim();
+      if (!username || username.length < 2) return sendJson(res, 400, { error: 'Username minimal 2 karakter' });
+      if (password.length < 4) return sendJson(res, 400, { error: 'Password minimal 4 karakter' });
+
+      const db = readDb();
+      if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+        return sendJson(res, 400, { error: `Username "${username}" sudah digunakan` });
+      }
+      const newUser = {
+        id: 'u_' + Date.now(),
+        username,
+        role,
+        label,
+        passwordHash: hashUserPassword(username, password)
+      };
+      db.users.push(newUser);
+      writeDb(db);
+      return sendJson(res, 201, { user: toPublicUser(newUser), users: db.users.map(toPublicUser) });
+    }
+
+    if (pathname.startsWith('/api/users/') && req.method === 'PUT') {
+      if (denyIfNotOwner()) return;
+      const id = decodeURIComponent(pathname.slice('/api/users/'.length));
+      const body = await parseJsonBody(req);
+      const db = readDb();
+      const target = db.users.find(u => u.id === id);
+      if (!target) return sendJson(res, 404, { error: 'Akun tidak ditemukan' });
+
+      if (body.label !== undefined) target.label = String(body.label).trim() || target.label;
+      if (body.role !== undefined) {
+        const nextRole = body.role === 'owner' ? 'owner' : 'kasir';
+        if (target.role === 'owner' && nextRole !== 'owner') {
+          const ownerCount = db.users.filter(u => u.role === 'owner').length;
+          if (ownerCount <= 1) return sendJson(res, 400, { error: 'Minimal harus ada 1 akun Owner Toko' });
+        }
+        target.role = nextRole;
+      }
+      if (body.password && String(body.password).length >= 4) {
+        target.passwordHash = hashUserPassword(target.username, String(body.password));
+      } else if (body.password !== undefined && String(body.password).length > 0) {
+        return sendJson(res, 400, { error: 'Password baru minimal 4 karakter' });
+      }
+      writeDb(db);
+      return sendJson(res, 200, { user: toPublicUser(target), users: db.users.map(toPublicUser) });
+    }
+
+    if (pathname.startsWith('/api/users/') && req.method === 'DELETE') {
+      if (denyIfNotOwner()) return;
+      const id = decodeURIComponent(pathname.slice('/api/users/'.length));
+      const db = readDb();
+      if (id === authUser.id) return sendJson(res, 400, { error: 'Tidak dapat menghapus akun yang sedang dipakai login' });
+      const target = db.users.find(u => u.id === id);
+      if (!target) return sendJson(res, 404, { error: 'Akun tidak ditemukan' });
+      if (target.role === 'owner' && db.users.filter(u => u.role === 'owner').length <= 1) {
+        return sendJson(res, 400, { error: 'Minimal harus ada 1 akun Owner Toko' });
+      }
+      db.users = db.users.filter(u => u.id !== id);
+      writeDb(db);
+      return sendJson(res, 200, { ok: true, users: db.users.map(toPublicUser) });
+    }
+
     if (pathname === '/api/state' && req.method === 'GET') {
       let db = readDb();
       const today = getLocalDateStr();
@@ -542,16 +813,26 @@ const server = http.createServer(async (req, res) => {
       } else {
         db.dailyStockSnapshots[today] = buildStockSnapshot(db.riceTypes, db.retailTiers);
       }
+      if (!isOwner) {
+        return sendJson(res, 200, {
+          ...sanitizeStateForKasir(db),
+          currentUser: authUser
+        });
+      }
       const dates = getAllActiveDates(db);
       const dailyRecaps = dates.map(d => computeDailyRecap(db, d));
+      const { authSecret, users, ...safeDb } = db;
       return sendJson(res, 200, {
-        ...db,
+        ...safeDb,
+        users: (users || []).map(toPublicUser),
+        currentUser: authUser,
         expenseCategories: EXPENSE_CATEGORIES,
         dailyRecaps
       });
     }
 
     if (pathname === '/api/recap' && req.method === 'GET') {
+      if (denyIfNotOwner()) return;
       const db = readDb();
       const dateParam = urlObj.searchParams.get('date');
       if (dateParam) {
@@ -561,8 +842,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { recaps: dates.map(d => computeDailyRecap(db, d)) });
     }
 
-    // --- Rice Types ---
+    // --- Rice Types (Khusus Owner) ---
     if (pathname === '/api/rice' && req.method === 'POST') {
+      if (denyIfNotOwner()) return;
       const body = await parseJsonBody(req);
       const name = String(body.name || '').trim();
       if (!name) return sendJson(res, 400, { error: 'Nama jenis beras wajib diisi' });
@@ -596,6 +878,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname.startsWith('/api/rice/') && req.method === 'PUT') {
+      if (denyIfNotOwner()) return;
       const id = decodeURIComponent(pathname.slice('/api/rice/'.length));
       const body = await parseJsonBody(req);
       const db = readDb();
@@ -621,6 +904,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname.startsWith('/api/rice/') && req.method === 'DELETE') {
+      if (denyIfNotOwner()) return;
       const id = decodeURIComponent(pathname.slice('/api/rice/'.length));
       const db = readDb();
       db.riceTypes = db.riceTypes.filter(r => r.id !== id);
@@ -628,8 +912,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
-    // --- Retail Tiers (Tipe Harga Eceran per Liter / Kotak Mix) ---
+    // --- Retail Tiers (Tipe Harga Eceran per Liter / Kotak Mix - Khusus Owner) ---
     if (pathname === '/api/retail-tiers' && req.method === 'POST') {
+      if (denyIfNotOwner()) return;
       const body = await parseJsonBody(req);
       const pricePerLiter = Math.round(Number(body.pricePerLiter) || 0);
       if (pricePerLiter <= 0) return sendJson(res, 400, { error: 'Harga jual per liter wajib lebih dari 0' });
@@ -650,6 +935,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname.startsWith('/api/retail-tiers/') && req.method === 'PUT') {
+      if (denyIfNotOwner()) return;
       const id = decodeURIComponent(pathname.slice('/api/retail-tiers/'.length));
       const body = await parseJsonBody(req);
       const db = readDb();
@@ -668,6 +954,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname.startsWith('/api/retail-tiers/') && req.method === 'DELETE') {
+      if (denyIfNotOwner()) return;
       const id = decodeURIComponent(pathname.slice('/api/retail-tiers/'.length));
       const db = readDb();
       if (db.retailTiers.length <= 1) {
@@ -703,7 +990,7 @@ const server = http.createServer(async (req, res) => {
         if (mode === 'karung') {
           const rice = db.riceTypes.find(r => r.id === rawItem.riceId);
           const pricePerUnit = Number(rawItem.pricePerUnit) || (rice ? rice.sellPerBag : 0);
-          const costPerUnit = Number(rawItem.costPerUnit) || (rice ? rice.costPerBag : 0);
+          const costPerUnit = rice ? (Number(rice.costPerBag) || 0) : (Number(rawItem.costPerUnit) || 0);
           const subtotal = Math.round(qty * pricePerUnit);
           const itemCost = Math.round(qty * costPerUnit);
           const profit = subtotal - itemCost;
@@ -733,7 +1020,7 @@ const server = http.createServer(async (req, res) => {
           // Penjualan eceran per liter mengikuti Tipe Harga Eceran (kotak mix)
           const tier = db.retailTiers.find(t => t.id === (rawItem.tierId || rawItem.riceId));
           const pricePerUnit = Number(rawItem.pricePerUnit) || (tier ? tier.pricePerLiter : 0);
-          const costPerUnit = Number(rawItem.costPerUnit) || (tier ? tier.avgCostPerLiter : 0);
+          const costPerUnit = tier ? (Number(tier.avgCostPerLiter) || 0) : (Number(rawItem.costPerUnit) || 0);
           const subtotal = Math.round(qty * pricePerUnit);
           const itemCost = Math.round(qty * costPerUnit);
           const profit = subtotal - itemCost;
@@ -776,6 +1063,8 @@ const server = http.createServer(async (req, res) => {
         date: dateStr,
         timestamp: body.timestamp || getLocalTimeStr(),
         customerName: String(body.customerName || '').trim(),
+        cashierName: authUser ? authUser.username : '',
+        cashierRole: authUser ? authUser.role : '',
         paymentMethod,
         items: sanitizedItems,
         total,
@@ -787,10 +1076,17 @@ const server = http.createServer(async (req, res) => {
 
       db.sales.unshift(tx);
       writeDb(db);
-      return sendJson(res, 201, { sale: tx, recap: computeDailyRecap(db, dateStr) });
+      const respTx = isOwner ? tx : {
+        ...tx,
+        totalCost: 0,
+        totalProfit: 0,
+        items: tx.items.map(it => ({ ...it, costPerUnit: 0, totalCost: 0, profit: 0 }))
+      };
+      return sendJson(res, 201, { sale: respTx, recap: isOwner ? computeDailyRecap(db, dateStr) : null });
     }
 
     if (pathname.startsWith('/api/sales/') && req.method === 'DELETE') {
+      if (denyIfNotOwner()) return;
       const id = decodeURIComponent(pathname.slice('/api/sales/'.length));
       const restoreStock = urlObj.searchParams.get('restoreStock') !== 'false';
       const db = readDb();
@@ -814,8 +1110,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, restoredStock: restoreStock });
     }
 
-    // --- Purchases ---
+    // --- Purchases (Khusus Owner) ---
     if (pathname === '/api/purchases' && req.method === 'POST') {
+      if (denyIfNotOwner()) return;
       const body = await parseJsonBody(req);
       const db = readDb();
       const newRiceName = String(body.newRiceName || '').trim();
@@ -922,6 +1219,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname.startsWith('/api/purchases/') && req.method === 'DELETE') {
+      if (denyIfNotOwner()) return;
       const id = decodeURIComponent(pathname.slice('/api/purchases/'.length));
       const revertStock = urlObj.searchParams.get('revertStock') !== 'false';
       const db = readDb();
@@ -944,8 +1242,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
-    // --- Buka Karung & Mix ke Kotak Tipe Harga Eceran ---
+    // --- Buka Karung & Mix ke Kotak Tipe Harga Eceran (Khusus Owner) ---
     if (pathname === '/api/open-bag' && req.method === 'POST') {
+      if (denyIfNotOwner()) return;
       const body = await parseJsonBody(req);
       const db = readDb();
       const rice = db.riceTypes.find(r => r.id === body.riceId);
@@ -1009,16 +1308,23 @@ const server = http.createServer(async (req, res) => {
         prevAvgCost,
         newAvgCost: tier.avgCostPerLiter,
         note: String(body.note || '').trim(),
+        cashierName: authUser ? authUser.username : '',
         stockBagsAfter: rice.stockBags,
         stockLitersAfter: tier.stockLiters
       };
 
       db.bagOpens.unshift(entry);
       writeDb(db);
-      return sendJson(res, 201, { bagOpen: entry, rice, tier, recap: computeDailyRecap(db, dateStr) });
+      return sendJson(res, 201, {
+        bagOpen: isOwner ? entry : { ...entry, addedValue: 0, prevAvgCost: 0, newAvgCost: 0 },
+        rice: isOwner ? rice : { ...rice, costPerBag: 0 },
+        tier: isOwner ? tier : { ...tier, avgCostPerLiter: 0 },
+        recap: isOwner ? computeDailyRecap(db, dateStr) : null
+      });
     }
 
     if (pathname.startsWith('/api/open-bag/') && req.method === 'DELETE') {
+      if (denyIfNotOwner()) return;
       const id = decodeURIComponent(pathname.slice('/api/open-bag/'.length));
       const db = readDb();
       const entry = (db.bagOpens || []).find(b => b.id === id);
@@ -1069,14 +1375,44 @@ const server = http.createServer(async (req, res) => {
         category: catMeta.id,
         affectsProfit,
         amount,
-        note
+        note,
+        cashierName: authUser ? authUser.username : ''
       };
       db.cashOuts.unshift(entry);
       writeDb(db);
-      return sendJson(res, 201, { cashOut: entry, recap: computeDailyRecap(db, dateStr) });
+      return sendJson(res, 201, { cashOut: entry, recap: isOwner ? computeDailyRecap(db, dateStr) : null });
+    }
+
+    if (pathname.startsWith('/api/cashouts/') && req.method === 'PUT') {
+      const id = decodeURIComponent(pathname.slice('/api/cashouts/'.length));
+      const body = await parseJsonBody(req);
+      const db = readDb();
+      const entry = db.cashOuts.find(c => c.id === id);
+      if (!entry) return sendJson(res, 404, { error: 'Catatan uang keluar tidak ditemukan' });
+
+      const amount = Math.round(Number(body.amount) || 0);
+      const note = String(body.note || '').trim();
+      const category = String(body.category || entry.category || 'operasional');
+      if (amount <= 0) return sendJson(res, 400, { error: 'Nominal uang keluar harus lebih dari 0' });
+      if (!note) return sendJson(res, 400, { error: 'Keterangan pengeluaran wajib diisi' });
+
+      const catMeta = EXPENSE_CATEGORIES.find(c => c.id === category) || EXPENSE_CATEGORIES[0];
+      const affectsProfit = typeof body.affectsProfit === 'boolean' ? body.affectsProfit : catMeta.affectsProfit;
+      const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : entry.date;
+
+      entry.date = dateStr;
+      entry.category = catMeta.id;
+      entry.affectsProfit = affectsProfit;
+      entry.amount = amount;
+      entry.note = note;
+      entry.updatedBy = authUser ? authUser.username : '';
+
+      writeDb(db);
+      return sendJson(res, 200, { cashOut: entry, recap: isOwner ? computeDailyRecap(db, dateStr) : null });
     }
 
     if (pathname.startsWith('/api/cashouts/') && req.method === 'DELETE') {
+      if (denyIfNotOwner()) return;
       const id = decodeURIComponent(pathname.slice('/api/cashouts/'.length));
       const db = readDb();
       db.cashOuts = db.cashOuts.filter(c => c.id !== id);
@@ -1095,13 +1431,20 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { date: dateStr, amount, recap: computeDailyRecap(db, dateStr) });
     }
 
-    // --- Backup & Restore ---
+    // --- Backup & Restore (Khusus Owner) ---
     if (pathname === '/api/import' && req.method === 'POST') {
+      if (denyIfNotOwner()) return;
       const body = await parseJsonBody(req);
       if (!body || !Array.isArray(body.riceTypes)) {
         return sendJson(res, 400, { error: 'Format file backup tidak valid' });
       }
-      const saved = writeDb(body);
+      const existing = readDb();
+      const merged = {
+        ...body,
+        authSecret: existing.authSecret,
+        users: Array.isArray(body.users) && body.users.length > 0 ? body.users : existing.users
+      };
+      const saved = writeDb(merged);
       return sendJson(res, 200, { ok: true, riceCount: saved.riceTypes.length, salesCount: saved.sales.length });
     }
 

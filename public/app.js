@@ -3,8 +3,134 @@
 // =============================================================================
 
 const STORAGE_KEY = 'duta_beras_srikandi_v2';
+const AUTH_SESSION_KEY = 'duta_beras_auth_v1';
+const AUTH_USERS_KEY = 'duta_beras_users_v1';
 const DEFAULT_KG_PER_BAG = 25;
 const DEFAULT_LITERS_PER_KG = 1.25; // 1 liter beras ≈ 0,8 kg => 1 kg = 1,25 liter
+
+// Pure-JS SHA-256 (bekerja offline di file:// maupun http:// tanpa WebCrypto)
+function sha256Hex(ascii) {
+  function rightRotate(value, amount) {
+    return (value >>> amount) | (value << (32 - amount));
+  }
+  const utf8 = unescape(encodeURIComponent(String(ascii)));
+  const maxWord = Math.pow(2, 32);
+  let result = '';
+  const words = [];
+  const asciiBitLength = utf8.length * 8;
+  const hash = [];
+  const k = [];
+  let primeCounter = 0;
+  const isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  const padded = utf8 + '\x80';
+  let p = padded;
+  while (p.length % 64 - 56) p += '\x00';
+  for (let i = 0; i < p.length; i++) {
+    const j = p.charCodeAt(i);
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words.length] = (asciiBitLength / maxWord) | 0;
+  words[words.length] = asciiBitLength;
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16);
+    const oldHash = hash.slice(0);
+    for (let i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2];
+      const a = hash[0], e = hash[4];
+      const temp1 = hash[7]
+        + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+        + ((e & hash[5]) ^ ((~e) & hash[6]))
+        + k[i]
+        + (w[i] = (i < 16) ? w[i] : (
+          w[i - 16]
+          + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+          + w[i - 7]
+          + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+        ) | 0);
+      const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+        + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash.unshift((temp1 + temp2) | 0);
+      hash[4] = (hash[4] + temp1) | 0;
+      hash.pop();
+    }
+    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (let i = 0; i < 8; i++) {
+    for (let j = 3; j + 1; j--) {
+      const b = (hash[i] >> (j * 8)) & 255;
+      result += ((b < 16) ? '0' : '') + b.toString(16);
+    }
+  }
+  return result;
+}
+
+function hashLocalPassword(username, password) {
+  const normUser = String(username || '').trim().toLowerCase();
+  return sha256Hex(`DBS_AUTH_V1:${normUser}:${String(password || '')}`);
+}
+
+function getDefaultLocalUsers() {
+  return [
+    {
+      id: 'u_owner',
+      username: 'Tika',
+      role: 'owner',
+      label: 'Owner Toko',
+      passwordHash: hashLocalPassword('Tika', '220717')
+    },
+    {
+      id: 'u_kasir',
+      username: 'encum',
+      role: 'kasir',
+      label: 'Kasir',
+      passwordHash: hashLocalPassword('encum', '123123')
+    }
+  ];
+}
+
+function loadLocalUsers() {
+  try {
+    const raw = localStorage.getItem(AUTH_USERS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {}
+  const defs = getDefaultLocalUsers();
+  saveLocalUsers(defs);
+  return defs;
+}
+
+function saveLocalUsers(users) {
+  try {
+    localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(users));
+  } catch (e) {}
+}
+
+function loadSavedAuthSession() {
+  try {
+    const raw = localStorage.getItem(AUTH_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.user ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveAuthSession(session) {
+  try {
+    if (!session) localStorage.removeItem(AUTH_SESSION_KEY);
+    else localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+  } catch (e) {}
+}
 
 const EXPENSE_CATEGORIES = [
   { id: 'operasional', label: 'Operasional Toko', affectsProfit: true, icon: '🏪', desc: 'Plastik, listrik, air, sewa' },
@@ -44,12 +170,21 @@ const DEFAULT_STATE = {
 // App Runtime State
 let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
 let isServerOnline = false;
+let forceOfflineMode = false;
+let authToken = null;
+let currentUser = null;
+let managedUsers = [];
 let currentTab = 'kasir';
+
+function isOwnerUser() {
+  return Boolean(currentUser && currentUser.role === 'owner');
+}
 let saleMode = 'liter';
 let selectedRetailTierId = 't1';
 let paymentMethod = 'tunai';
 let cart = [];
 let selectedExpenseCat = 'operasional';
+let editExpenseCat = 'operasional';
 let activeDate = getLocalDateStr();
 let kasDate = activeDate;
 let reportMode = 'daily'; // 'daily' | 'range' | '7days' | 'month' | 'all'
@@ -231,11 +366,19 @@ function setConnectionStatus(online) {
 // API LAYER (Server Node.js dengan fallback otomatis ke localStorage)
 // =============================================================================
 async function apiFetch(url, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (authToken) {
+    headers.Authorization = 'Bearer ' + authToken;
+  }
   const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options
+    ...options,
+    headers
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && url !== '/api/auth/login' && url !== '/api/auth/me') {
+    logoutUser(true);
+    throw new Error(data.error || 'Sesi login berakhir, silakan masuk kembali');
+  }
   if (!res.ok) {
     throw new Error(data.error || `HTTP ${res.status}`);
   }
@@ -243,11 +386,24 @@ async function apiFetch(url, options = {}) {
 }
 
 async function syncStateFromServer() {
+  if (!currentUser) return;
+  if (forceOfflineMode) {
+    state = loadLocalCache();
+    setConnectionStatus(false);
+    managedUsers = loadLocalUsers().map(u => ({ id: u.id, username: u.username, role: u.role, label: u.label }));
+    if (!state.retailTiers.some(t => t.id === selectedRetailTierId) && state.retailTiers[0]) {
+      selectedRetailTierId = state.retailTiers[0].id;
+    }
+    renderPrinterStatusUI();
+    applyRoleUI();
+    refreshAllViews();
+    return;
+  }
   try {
     const data = await apiFetch('/api/state');
     const def = JSON.parse(JSON.stringify(DEFAULT_STATE));
     state = {
-      version: 4,
+      version: 5,
       storeName: data.storeName || 'DUTA BERAS SRIKANDI',
       riceTypes: Array.isArray(data.riceTypes) ? data.riceTypes : [],
       retailTiers: Array.isArray(data.retailTiers) && data.retailTiers.length > 0 ? data.retailTiers : def.retailTiers,
@@ -258,11 +414,16 @@ async function syncStateFromServer() {
       dailyCashOpenings: data.dailyCashOpenings || {},
       dailyStockSnapshots: data.dailyStockSnapshots || {}
     };
+    if (data.currentUser) currentUser = data.currentUser;
+    if (Array.isArray(data.users)) managedUsers = data.users;
     setConnectionStatus(true);
-    saveLocalCache();
+    // Hanya timpa cache lokal jika Owner agar data modal tidak tertimpa nilai 0 dari mode kasir
+    if (isOwnerUser()) saveLocalCache();
   } catch (err) {
+    if (!currentUser) return;
     setConnectionStatus(false);
     state = loadLocalCache();
+    managedUsers = loadLocalUsers().map(u => ({ id: u.id, username: u.username, role: u.role, label: u.label }));
   }
   if (!state.retailTiers.some(t => t.id === selectedRetailTierId) && state.retailTiers[0]) {
     selectedRetailTierId = state.retailTiers[0].id;
@@ -273,7 +434,442 @@ async function syncStateFromServer() {
   } else {
     renderPrinterStatusUI();
   }
+  applyRoleUI();
   refreshAllViews();
+}
+
+// =============================================================================
+// MULTI-AKUN: LOGIN, LOGOUT, HAK AKSES KASIR / OWNER, & KELOLA AKUN
+// =============================================================================
+function showLoginScreen(errorMsg = '') {
+  document.body.classList.add('is-logged-out');
+  document.getElementById('appShell')?.classList.add('hidden');
+  document.getElementById('loginScreen')?.classList.remove('hidden');
+  const errEl = document.getElementById('loginError');
+  if (errEl) {
+    if (errorMsg) {
+      errEl.textContent = errorMsg;
+      errEl.classList.remove('hidden');
+    } else {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
+  }
+  setTimeout(() => {
+    const uEl = document.getElementById('loginUsername');
+    if (uEl && !uEl.value) uEl.focus();
+  }, 50);
+}
+
+function toggleLoginPasswordVisibility() {
+  const pw = document.getElementById('loginPassword');
+  const btn = document.getElementById('btnToggleLoginPw');
+  if (!pw) return;
+  const isHidden = pw.type === 'password';
+  pw.type = isHidden ? 'text' : 'password';
+  if (btn) btn.textContent = isHidden ? '🙈' : '👁️';
+}
+
+async function handleLoginSubmit(event) {
+  if (event) event.preventDefault();
+  const username = (document.getElementById('loginUsername')?.value || '').trim();
+  const password = document.getElementById('loginPassword')?.value || '';
+  const errEl = document.getElementById('loginError');
+  const btn = document.getElementById('btnLoginSubmit');
+
+  if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+  if (!username || !password) {
+    showLoginScreen('Username dan password wajib diisi!');
+    return;
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Memeriksa akun...'; }
+
+  try {
+    let loggedInUser = null;
+    let loggedInToken = null;
+    let serverAuthTried = false;
+
+    if (!forceOfflineMode) {
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        serverAuthTried = true;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showLoginScreen(data.error || 'Username atau password salah!');
+          return;
+        }
+        loggedInToken = data.token;
+        loggedInUser = data.user;
+      } catch (networkErr) {
+        // Server tidak aktif -> fallback verifikasi offline localStorage
+        serverAuthTried = false;
+      }
+    }
+
+    if (!serverAuthTried) {
+      const users = loadLocalUsers();
+      const found = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+      const expected = hashLocalPassword(found ? found.username : username, password);
+      if (!found || found.passwordHash !== expected) {
+        showLoginScreen('Username atau password salah!');
+        return;
+      }
+      loggedInUser = { id: found.id, username: found.username, role: found.role, label: found.label };
+      loggedInToken = 'offline_' + found.id;
+    }
+
+    authToken = loggedInToken;
+    currentUser = loggedInUser;
+    saveAuthSession({ token: authToken, user: currentUser, mode: serverAuthTried ? 'server' : 'offline' });
+
+    const pwEl = document.getElementById('loginPassword');
+    if (pwEl) { pwEl.value = ''; pwEl.type = 'password'; }
+    const tog = document.getElementById('btnToggleLoginPw');
+    if (tog) tog.textContent = '👁️';
+
+    await enterAuthenticatedApp();
+    showToast(`Selamat datang, ${currentUser.username} (${currentUser.role === 'owner' ? 'Owner Toko' : 'Kasir'})!`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🔐 MASUK APLIKASI'; }
+  }
+}
+
+async function enterAuthenticatedApp() {
+  document.body.classList.remove('is-logged-out');
+  document.getElementById('loginScreen')?.classList.add('hidden');
+  document.getElementById('appShell')?.classList.remove('hidden');
+  applyRoleUI();
+  switchTab('kasir');
+  await syncStateFromServer();
+}
+
+function logoutUser(silent = false) {
+  if (!silent && !confirm(`Keluar dari akun ${currentUser ? currentUser.username : ''}?`)) return;
+  authToken = null;
+  currentUser = null;
+  managedUsers = [];
+  cart = [];
+  saveAuthSession(null);
+  closeAccountModal();
+  document.getElementById('receiptModal')?.classList.add('hidden');
+  document.getElementById('riceModal')?.classList.add('hidden');
+  document.getElementById('tierModal')?.classList.add('hidden');
+  document.getElementById('cashOutModal')?.classList.add('hidden');
+  showLoginScreen(silent ? 'Sesi login berakhir, silakan masuk kembali.' : '');
+  if (!silent) showToast('Berhasil keluar dari akun');
+}
+
+function applyRoleUI() {
+  if (!currentUser) return;
+  const owner = isOwnerUser();
+
+  const iconEl = document.getElementById('headerAccountIcon');
+  const nameEl = document.getElementById('headerAccountName');
+  const roleEl = document.getElementById('headerAccountRoleBadge');
+  if (iconEl) iconEl.textContent = owner ? '👑' : '👤';
+  if (nameEl) nameEl.textContent = currentUser.username;
+  if (roleEl) {
+    roleEl.textContent = owner ? 'Owner Toko' : 'Kasir';
+    roleEl.className = owner ? 'role-pill-owner' : 'role-pill-kasir';
+  }
+
+  // Navigasi: Kasir hanya boleh akses menu Kasir & Kas Keluar; Owner akses semua menu
+  document.getElementById('bnav-stok')?.classList.toggle('hidden', !owner);
+  document.getElementById('dnav-stok')?.classList.toggle('hidden', !owner);
+  document.getElementById('bnav-laporan')?.classList.toggle('hidden', !owner);
+  document.getElementById('dnav-laporan')?.classList.toggle('hidden', !owner);
+
+  // Header pulse: sembunyikan Laba & Nilai Stok Rp dari Kasir
+  document.getElementById('pulseProfitItem')?.classList.toggle('hidden', !owner);
+  document.getElementById('pulseStockItem')?.classList.toggle('hidden', !owner);
+
+  // Tab Kasir: sembunyikan Laba Kotor Item & tombol pintas Buka Karung dari Kasir
+  document.getElementById('kasirItemProfitWrap')?.classList.toggle('hidden', !owner);
+  if (!owner) {
+    document.getElementById('kasirQuickOpenBagBar')?.classList.add('hidden');
+  }
+
+  // Tab Kas Keluar: sembunyikan Perkiraan Laba Harian dari Kasir
+  document.getElementById('kasProfitBanner')?.classList.toggle('hidden', !owner);
+
+  // Tab Stok: khusus Owner
+  document.getElementById('buySupplierCard')?.classList.toggle('hidden', !owner);
+  document.getElementById('stokKpiValuation')?.classList.toggle('hidden', !owner);
+  document.getElementById('btnAddTier')?.classList.toggle('hidden', !owner);
+  document.getElementById('btnAddRice')?.classList.toggle('hidden', !owner);
+
+  if (!owner && (currentTab === 'stok' || currentTab === 'laporan')) {
+    switchTab('kasir');
+  }
+}
+
+async function openAccountModal() {
+  if (!currentUser) return;
+  const owner = isOwnerUser();
+  document.getElementById('accModalName').textContent = currentUser.username;
+  const badge = document.getElementById('accModalRoleBadge');
+  if (badge) {
+    badge.textContent = owner ? '👑 Owner Toko' : '👤 Kasir';
+    badge.className = owner ? 'role-pill-owner' : 'role-pill-kasir';
+  }
+  const info = document.getElementById('accModalAccessInfo');
+  if (info) {
+    info.textContent = owner
+      ? 'Akses penuh semua menu: Kasir, Kas Keluar, Beli & Stok, Rekap & Laba, Backup, dan Kelola Akun.'
+      : 'Akses Kasir: hanya menu Kasir Penjualan dan Kas Keluar (catat & edit).';
+  }
+  document.getElementById('accOldPw').value = '';
+  document.getElementById('accNewPw').value = '';
+
+  const ownerSec = document.getElementById('ownerUsersSection');
+  if (ownerSec) ownerSec.classList.toggle('hidden', !owner);
+
+  if (owner) {
+    if (isServerOnline && !forceOfflineMode) {
+      try {
+        const res = await apiFetch('/api/users');
+        managedUsers = res.users || [];
+      } catch (e) {}
+    } else {
+      managedUsers = loadLocalUsers().map(u => ({ id: u.id, username: u.username, role: u.role, label: u.label }));
+    }
+    renderOwnerUsersList();
+  }
+
+  document.getElementById('accountModal').classList.remove('hidden');
+}
+
+function closeAccountModal() {
+  document.getElementById('accountModal')?.classList.add('hidden');
+}
+
+function renderOwnerUsersList() {
+  const listEl = document.getElementById('ownerUsersList');
+  const countEl = document.getElementById('ownerUsersCount');
+  if (!listEl) return;
+  if (countEl) countEl.textContent = `${managedUsers.length} akun`;
+
+  listEl.innerHTML = managedUsers.map(u => {
+    const isSelf = currentUser && u.id === currentUser.id;
+    const rolePill = u.role === 'owner'
+      ? '<span class="role-pill-owner">👑 Owner</span>'
+      : '<span class="role-pill-kasir">👤 Kasir</span>';
+    return `
+      <div class="item-row" style="padding:8px 10px;">
+        <div style="min-width:0;flex:1;">
+          <div class="item-title" style="font-size:13.5px;">
+            ${escapeHtml(u.username)} ${rolePill} ${isSelf ? '<span class="badge badge-slate">Aktif</span>' : ''}
+          </div>
+          <div class="item-sub" style="font-size:11.5px;">${escapeHtml(u.label || '')}</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button type="button" onclick="resetAccountPassword('${escapeHtml(u.id)}', '${escapeHtml(u.username)}')" class="btn btn-soft btn-xs">🔑 Reset PW</button>
+          ${isSelf ? '' : `<button type="button" onclick="deleteAccount('${escapeHtml(u.id)}', '${escapeHtml(u.username)}')" class="btn btn-danger-soft btn-xs">Hapus</button>`}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function saveOwnPassword() {
+  const oldPassword = document.getElementById('accOldPw').value || '';
+  const newPassword = document.getElementById('accNewPw').value || '';
+  if (!oldPassword || newPassword.length < 4) {
+    showToast('Password lama wajib diisi & password baru minimal 4 karakter!');
+    return;
+  }
+
+  if (isServerOnline && !forceOfflineMode) {
+    try {
+      await apiFetch('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ oldPassword, newPassword })
+      });
+    } catch (err) {
+      showToast('Gagal ganti password: ' + err.message);
+      return;
+    }
+  } else {
+    const users = loadLocalUsers();
+    const u = users.find(x => x.id === currentUser.id);
+    if (!u || u.passwordHash !== hashLocalPassword(u.username, oldPassword)) {
+      showToast('Password lama tidak sesuai!');
+      return;
+    }
+    u.passwordHash = hashLocalPassword(u.username, newPassword);
+    saveLocalUsers(users);
+  }
+
+  document.getElementById('accOldPw').value = '';
+  document.getElementById('accNewPw').value = '';
+  showToast('✅ Password berhasil diperbarui!');
+}
+
+async function createNewAccount() {
+  if (!isOwnerUser()) return;
+  const username = (document.getElementById('newUserUsername').value || '').trim();
+  const password = document.getElementById('newUserPassword').value || '';
+  const role = document.getElementById('newUserRole').value === 'owner' ? 'owner' : 'kasir';
+  const label = (document.getElementById('newUserLabel').value || '').trim() || (role === 'owner' ? 'Owner Toko' : 'Kasir');
+
+  if (username.length < 2) { showToast('Username minimal 2 karakter!'); return; }
+  if (password.length < 4) { showToast('Password minimal 4 karakter!'); return; }
+
+  if (isServerOnline && !forceOfflineMode) {
+    try {
+      const res = await apiFetch('/api/users', {
+        method: 'POST',
+        body: JSON.stringify({ username, password, role, label })
+      });
+      managedUsers = res.users || [];
+    } catch (err) {
+      showToast('Gagal tambah akun: ' + err.message);
+      return;
+    }
+  } else {
+    const users = loadLocalUsers();
+    if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+      showToast(`Username "${username}" sudah digunakan!`);
+      return;
+    }
+    users.push({
+      id: 'u_' + Date.now(),
+      username,
+      role,
+      label,
+      passwordHash: hashLocalPassword(username, password)
+    });
+    saveLocalUsers(users);
+    managedUsers = users.map(u => ({ id: u.id, username: u.username, role: u.role, label: u.label }));
+  }
+
+  document.getElementById('newUserUsername').value = '';
+  document.getElementById('newUserPassword').value = '';
+  document.getElementById('newUserLabel').value = '';
+  renderOwnerUsersList();
+  showToast(`✅ Akun "${username}" berhasil ditambahkan!`);
+}
+
+async function resetAccountPassword(id, username) {
+  if (!isOwnerUser()) return;
+  const newPassword = prompt(`Masukkan password baru untuk akun "${username}" (minimal 4 karakter):`);
+  if (newPassword === null) return;
+  if (newPassword.length < 4) {
+    showToast('Password baru minimal 4 karakter!');
+    return;
+  }
+
+  if (isServerOnline && !forceOfflineMode) {
+    try {
+      const res = await apiFetch('/api/users/' + encodeURIComponent(id), {
+        method: 'PUT',
+        body: JSON.stringify({ password: newPassword })
+      });
+      managedUsers = res.users || managedUsers;
+    } catch (err) {
+      showToast('Gagal reset password: ' + err.message);
+      return;
+    }
+  } else {
+    const users = loadLocalUsers();
+    const u = users.find(x => x.id === id);
+    if (u) {
+      u.passwordHash = hashLocalPassword(u.username, newPassword);
+      saveLocalUsers(users);
+    }
+  }
+  showToast(`🔑 Password akun "${username}" berhasil direset!`);
+}
+
+async function deleteAccount(id, username) {
+  if (!isOwnerUser()) return;
+  if (!confirm(`Hapus akun "${username}"?`)) return;
+
+  if (isServerOnline && !forceOfflineMode) {
+    try {
+      const res = await apiFetch('/api/users/' + encodeURIComponent(id), { method: 'DELETE' });
+      managedUsers = res.users || [];
+    } catch (err) {
+      showToast('Gagal hapus akun: ' + err.message);
+      return;
+    }
+  } else {
+    const users = loadLocalUsers();
+    const target = users.find(u => u.id === id);
+    if (target && target.role === 'owner' && users.filter(u => u.role === 'owner').length <= 1) {
+      showToast('Minimal harus ada 1 akun Owner Toko!');
+      return;
+    }
+    const next = users.filter(u => u.id !== id);
+    saveLocalUsers(next);
+    managedUsers = next.map(u => ({ id: u.id, username: u.username, role: u.role, label: u.label }));
+  }
+  renderOwnerUsersList();
+  showToast(`Akun "${username}" dihapus`);
+}
+
+async function initAuthSession() {
+  const saved = loadSavedAuthSession();
+  if (forceOfflineMode) {
+    if (saved && saved.user) {
+      const users = loadLocalUsers();
+      const found = users.find(u => u.id === saved.user.id || u.username.toLowerCase() === (saved.user.username || '').toLowerCase());
+      if (found) {
+        currentUser = { id: found.id, username: found.username, role: found.role, label: found.label };
+        authToken = 'offline_' + found.id;
+        await enterAuthenticatedApp();
+        return;
+      }
+    }
+    showLoginScreen();
+    return;
+  }
+
+  // Cek apakah server aktif
+  let serverReachable = false;
+  try {
+    const h = await fetch('/api/health');
+    serverReachable = h.ok;
+  } catch (e) {
+    serverReachable = false;
+  }
+
+  if (serverReachable) {
+    if (saved && saved.token && !String(saved.token).startsWith('offline_')) {
+      authToken = saved.token;
+      try {
+        const me = await apiFetch('/api/auth/me');
+        if (me && me.user) {
+          currentUser = me.user;
+          saveAuthSession({ token: authToken, user: currentUser, mode: 'server' });
+          await enterAuthenticatedApp();
+          return;
+        }
+      } catch (e) {
+        authToken = null;
+        saveAuthSession(null);
+      }
+    }
+    showLoginScreen();
+  } else {
+    // Mode offline fallback
+    if (saved && saved.user) {
+      const users = loadLocalUsers();
+      const found = users.find(u => u.id === saved.user.id || u.username.toLowerCase() === (saved.user.username || '').toLowerCase());
+      if (found) {
+        currentUser = { id: found.id, username: found.username, role: found.role, label: found.label };
+        authToken = 'offline_' + found.id;
+        await enterAuthenticatedApp();
+        return;
+      }
+    }
+    showLoginScreen();
+  }
 }
 
 // =============================================================================
@@ -830,6 +1426,10 @@ function renderHeaderPulse() {
 }
 
 function switchTab(tab) {
+  if ((tab === 'stok' || tab === 'laporan') && !isOwnerUser()) {
+    showToast('🔒 Menu ini khusus Owner Toko');
+    tab = 'kasir';
+  }
   currentTab = tab;
   ['kasir', 'kas', 'stok', 'laporan'].forEach(id => {
     document.getElementById('view-' + id).classList.toggle('hidden', id !== tab);
@@ -962,6 +1562,10 @@ function renderKasirRetailTiers() {
 }
 
 function jumpToOpenBagForSelectedTier() {
+  if (!isOwnerUser()) {
+    showToast('🔒 Menu Beli & Stok khusus Owner Toko');
+    return;
+  }
   const tierId = selectedRetailTierId;
   switchTab('stok');
   const sel = document.getElementById('openBagTierSelect');
@@ -1077,10 +1681,13 @@ function updateKasirCalc() {
     const isLow = sellableL < 10;
     if (lowTierBadge) lowTierBadge.classList.toggle('hidden', !isLow);
 
+    const owner = isOwnerUser();
     const subtotal = Math.round(qty * tier.pricePerLiter);
     const profit = Math.round(qty * (tier.pricePerLiter - (tier.avgCostPerLiter || 0)));
     if (tierInfo) {
-      tierInfo.innerHTML = `<span>Kotak Siap Jual: <b>${sellableL} L</b> • Modal Mix ≈ <b>${formatRp(tier.avgCostPerLiter)}/L</b></span><span style="color:var(--accent-dark);">Jual ${formatRp(tier.pricePerLiter)}/L</span>`;
+      tierInfo.innerHTML = owner
+        ? `<span>Kotak Siap Jual: <b>${sellableL} L</b> • Modal Mix ≈ <b>${formatRp(tier.avgCostPerLiter)}/L</b></span><span style="color:var(--accent-dark);">Jual ${formatRp(tier.pricePerLiter)}/L</span>`
+        : `<span>Kotak Siap Jual: <b>${sellableL} L</b></span><span style="color:var(--accent-dark);">Jual ${formatRp(tier.pricePerLiter)}/L</span>`;
     }
     subEl.textContent = formatRp(subtotal);
     profEl.textContent = formatRp(profit);
@@ -1088,7 +1695,7 @@ function updateKasirCalc() {
     const totalSealedBags = state.riceTypes.reduce((s, r) => s + (Number(r.stockBags) || 0), 0);
     const isUrgent = qty > sellableL || sellableL < 10;
     if (quickOpenBar) {
-      quickOpenBar.classList.toggle('hidden', totalSealedBags < 1);
+      quickOpenBar.classList.toggle('hidden', !owner || totalSealedBags < 1);
       if (totalSealedBags >= 1 && quickOpenText) {
         if (isUrgent) {
           quickOpenBar.style.background = 'var(--accent-soft)';
@@ -1127,7 +1734,9 @@ function updateKasirCalc() {
     const subtotal = Math.round(qty * rice.sellPerBag);
     const profit = Math.round(qty * (rice.sellPerBag - rice.costPerBag));
     if (stockInfo) {
-      stockInfo.innerHTML = `<span>Karung Utuh: <b>${sealedBags} Krg</b> (${formatNum(kgBag)} kg) • Modal ${formatRp(rice.costPerBag)}</span><span style="color:var(--brand);">Jual ${formatRp(rice.sellPerBag)}/Krg</span>`;
+      stockInfo.innerHTML = isOwnerUser()
+        ? `<span>Karung Utuh: <b>${sealedBags} Krg</b> (${formatNum(kgBag)} kg) • Modal ${formatRp(rice.costPerBag)}</span><span style="color:var(--brand);">Jual ${formatRp(rice.sellPerBag)}/Krg</span>`
+        : `<span>Karung Utuh: <b>${sealedBags} Krg</b> (${formatNum(kgBag)} kg)</span><span style="color:var(--brand);">Jual ${formatRp(rice.sellPerBag)}/Krg</span>`;
     }
     subEl.textContent = formatRp(subtotal);
     profEl.textContent = formatRp(profit);
@@ -1327,6 +1936,8 @@ async function saveSaleTransaction() {
     date: txDate,
     timestamp: getLocalTimeStr(),
     customerName: document.getElementById('customerNameInput').value.trim(),
+    cashierName: currentUser ? currentUser.username : '',
+    cashierRole: currentUser ? currentUser.role : '',
     paymentMethod,
     received: paymentMethod === 'transfer' ? total : (receivedInput || total),
     items: cart
@@ -1506,9 +2117,11 @@ function buildReceiptText(tx, size = thermalSize) {
     eqLine
   ];
 
+  const cashierLabel = tx.cashierName ? tx.cashierName : '';
   if (W >= 56) {
     lines.push(receiptLeftRight(`Tanggal : ${tx.date} ${tx.timestamp}`, `No. Nota : #${trxNo}`, W));
     lines.push(receiptLeftRight(`Pembeli : ${tx.customerName || 'Umum'}`, `Bayar    : ${payLabel}`, W));
+    if (cashierLabel) lines.push(receiptLeftRight(`Kasir   : ${cashierLabel}`, '', W));
     lines.push(dashLine);
     lines.push(receiptLeftRight('NAMA BARANG                QTY x HARGA', 'SUBTOTAL', W));
     lines.push(dashLine);
@@ -1521,6 +2134,7 @@ function buildReceiptText(tx, size = thermalSize) {
   } else {
     lines.push(receiptLeftRight(`Tgl  : ${tx.date} ${tx.timestamp}`, `#${trxNo}`, W));
     lines.push(receiptLeftRight(`Bayar: ${payLabel}`, tx.customerName ? tx.customerName.slice(0, 14) : '', W));
+    if (cashierLabel) lines.push(`Kasir: ${cashierLabel}`.slice(0, W));
     lines.push(dashLine);
     (tx.items || []).forEach(item => {
       const label = item.mode === 'karung' ? '[KARUNG]' : '[ECER]';
@@ -1744,21 +2358,24 @@ function renderKasView() {
     return;
   }
 
+  const owner = isOwnerUser();
   container.innerHTML = list.map(c => {
     const cat = getCategoryMeta(c.category);
     const affects = typeof c.affectsProfit === 'boolean' ? c.affectsProfit : cat.affectsProfit;
     const badge = affects
       ? '<span class="badge badge-danger">Biaya Laba</span>'
       : '<span class="badge badge-info">Non-Beban</span>';
+    const officer = c.cashierName ? ` • 👤 ${escapeHtml(c.cashierName)}` : '';
     return `
       <div class="item-row">
-        <div>
+        <div style="min-width:0;flex:1;">
           <div class="item-title">${cat.icon} ${escapeHtml(c.note)} ${badge}</div>
-          <div class="item-sub">${c.timestamp || ''} • ${cat.label}</div>
+          <div class="item-sub">${c.timestamp || ''} • ${cat.label}${officer}</div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
           <div style="font-weight:800;color:var(--danger);font-size:15px;">-${formatRp(c.amount)}</div>
-          <button type="button" onclick="deleteCashOut('${escapeHtml(c.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
+          <button type="button" onclick="openEditCashOutModal('${escapeHtml(c.id)}')" class="btn btn-amber-soft btn-xs">✏️ Edit</button>
+          ${owner ? `<button type="button" onclick="deleteCashOut('${escapeHtml(c.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>` : ''}
         </div>
       </div>
     `;
@@ -1806,7 +2423,8 @@ async function saveCashOut() {
     category: meta.id,
     affectsProfit: meta.affectsProfit,
     amount,
-    note
+    note,
+    cashierName: currentUser ? currentUser.username : ''
   };
 
   if (isServerOnline) {
@@ -1844,6 +2462,113 @@ async function deleteCashOut(id) {
     refreshAllViews();
   }
   showToast('Catatan uang keluar dihapus');
+}
+
+function renderEditExpenseCategories() {
+  const grid = document.getElementById('mCashOutCategoryGrid');
+  if (!grid) return;
+  grid.innerHTML = EXPENSE_CATEGORIES.map(c => {
+    const activeClass = editExpenseCat === c.id ? (c.affectsProfit ? 'active' : 'active-nonop') : '';
+    const impactTag = c.affectsProfit ? 'Mengurangi Laba & Kas' : 'Hanya Kurangi Kas Laci';
+    return `
+      <button type="button" onclick="selectEditExpenseCategory('${c.id}')" class="cat-chip ${activeClass}">
+        <div class="cat-chip-title">${c.icon} ${c.label}</div>
+        <div class="cat-chip-tag">${impactTag}</div>
+      </button>
+    `;
+  }).join('');
+
+  const meta = getCategoryMeta(editExpenseCat);
+  const hint = document.getElementById('mCashOutImpactHint');
+  if (hint) {
+    if (meta.affectsProfit) {
+      hint.style.color = 'var(--danger)';
+      hint.textContent = `ℹ️ ${meta.label} (${meta.desc}) — mengurangi Perkiraan Laba Bersih & Uang Laci.`;
+    } else {
+      hint.style.color = 'var(--info)';
+      hint.textContent = `ℹ️ ${meta.label} (${meta.desc}) — mengurangi estimasi Uang Laci tanpa mengurangi Laba Kotor.`;
+    }
+  }
+}
+
+function selectEditExpenseCategory(id) {
+  editExpenseCat = id;
+  renderEditExpenseCategories();
+}
+
+function setEditCashOutPreset(val) {
+  const el = document.getElementById('mCashOutAmount');
+  if (el) el.value = val;
+}
+
+function openEditCashOutModal(id) {
+  const entry = state.cashOuts.find(c => c.id === id);
+  if (!entry) {
+    showToast('Catatan uang keluar tidak ditemukan');
+    return;
+  }
+  document.getElementById('editCashOutId').value = entry.id;
+  document.getElementById('mCashOutDate').value = entry.date || kasDate || getLocalDateStr();
+  editExpenseCat = entry.category || 'operasional';
+  renderEditExpenseCategories();
+  document.getElementById('mCashOutAmount').value = entry.amount || '';
+  document.getElementById('mCashOutNote').value = entry.note || '';
+  document.getElementById('cashOutModal').classList.remove('hidden');
+}
+
+function closeCashOutModal() {
+  document.getElementById('cashOutModal').classList.add('hidden');
+}
+
+async function saveCashOutEdit() {
+  const id = document.getElementById('editCashOutId').value;
+  const date = document.getElementById('mCashOutDate').value || kasDate || getLocalDateStr();
+  const amount = Math.round(parseFloat(document.getElementById('mCashOutAmount').value) || 0);
+  const note = document.getElementById('mCashOutNote').value.trim();
+  const meta = getCategoryMeta(editExpenseCat);
+
+  if (!id) return;
+  if (amount <= 0) {
+    showToast('Nominal uang keluar harus lebih dari 0!');
+    return;
+  }
+  if (!note) {
+    showToast('Keterangan pengeluaran wajib diisi!');
+    return;
+  }
+
+  const payload = {
+    date,
+    category: meta.id,
+    affectsProfit: meta.affectsProfit,
+    amount,
+    note
+  };
+
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/cashouts/' + encodeURIComponent(id), {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal memperbarui catatan: ' + err.message);
+      return;
+    }
+  } else {
+    const idx = state.cashOuts.findIndex(c => c.id === id);
+    if (idx === -1) {
+      showToast('Catatan uang keluar tidak ditemukan');
+      return;
+    }
+    state.cashOuts[idx] = { ...state.cashOuts[idx], ...payload };
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  closeCashOutModal();
+  showToast(`Catatan uang keluar diperbarui (${formatRp(amount)})!`);
 }
 
 // =============================================================================
@@ -2138,10 +2863,13 @@ function renderOpenBagBoard() {
   const allRice = state.riceTypes || [];
   if (countBadge) countBadge.textContent = `${allRice.length} Jenis Karung`;
 
+  const owner = isOwnerUser();
   const selectedTierId = document.getElementById('openBagTierSelect')?.value || '';
   const tier = (state.retailTiers || []).find(t => t.id === selectedTierId) || (state.retailTiers || [])[0];
   if (tierStatus && tier) {
-    tierStatus.textContent = `Isi saat ini: ${formatNum(tier.stockLiters)} L • Modal Mix: ${formatRp(tier.avgCostPerLiter)}/L • ${tier.mixNotes || 'Siap diisi/mix'}`;
+    tierStatus.textContent = owner
+      ? `Isi saat ini: ${formatNum(tier.stockLiters)} L • Modal Mix: ${formatRp(tier.avgCostPerLiter)}/L • ${tier.mixNotes || 'Siap diisi/mix'}`
+      : `Isi saat ini: ${formatNum(tier.stockLiters)} L • ${tier.mixNotes || 'Siap diisi/mix'}`;
   }
 
   const filtered = query
@@ -2175,7 +2903,7 @@ function renderOpenBagBoard() {
             ${bags === 1 ? '<span class="badge badge-danger">Sisa 1 Krg</span>' : ''}
           </div>
           <div class="item-sub" style="font-size:11.5px;">
-            Gudang: <b style="color:var(--brand-dark);">${formatNum(bags)} Krg</b> • 1 Krg (${formatNum(kgBag)}kg) = <b>+${formatNum(litBag)} L</b> • Modal ${formatRp(costL)}/L
+            Gudang: <b style="color:var(--brand-dark);">${formatNum(bags)} Krg</b> • 1 Krg (${formatNum(kgBag)}kg) = <b>+${formatNum(litBag)} L</b>${owner ? ` • Modal ${formatRp(costL)}/L` : ''}
           </div>
         </div>
         <button
@@ -2247,7 +2975,9 @@ function updateOpenBagPreview() {
   bagsDeltaEl.style.color = curBags < qty ? 'var(--danger)' : 'var(--text-muted)';
 
   litEl.textContent = `${formatNum(curLiters)} → ${formatNum(nextLiters)} L`;
-  litDeltaEl.textContent = `+${formatNum(addedLiters)} L ke ${formatRp(tier.pricePerLiter)}/L • Modal Mix: ${formatRp(nextAvgCost)}/L`;
+  litDeltaEl.textContent = isOwnerUser()
+    ? `+${formatNum(addedLiters)} L ke ${formatRp(tier.pricePerLiter)}/L • Modal Mix: ${formatRp(nextAvgCost)}/L`
+    : `+${formatNum(addedLiters)} L ke kotak ${formatRp(tier.pricePerLiter)}/L`;
 
   if (btn) {
     btn.disabled = insufficient;
@@ -2407,6 +3137,7 @@ function renderRetailTierList() {
     return;
   }
 
+  const owner = isOwnerUser();
   container.innerHTML = tiers.map(t => {
     const val = Math.round((Number(t.stockLiters) || 0) * (Number(t.pricePerLiter) || 0));
     const profitL = (Number(t.pricePerLiter) || 0) - (Number(t.avgCostPerLiter) || 0);
@@ -2421,27 +3152,29 @@ function renderRetailTierList() {
             </div>
             <div style="font-size:12px;color:var(--text-muted);font-weight:600;">${escapeHtml(t.mixNotes || 'Belum ada catatan mix')}</div>
           </div>
+          ${owner ? `
           <div style="display:flex;gap:6px;">
             <button type="button" onclick="openTierModal('${escapeHtml(t.id)}')" class="btn btn-soft btn-xs">Edit</button>
             <button type="button" onclick="deleteRetailTier('${escapeHtml(t.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
-          </div>
+          </div>` : ''}
         </div>
         <div class="rice-metrics">
           <div class="rice-metric amber">
             <div class="meta-label" style="color:#92400e;">Harga Jual / Liter</div>
             <div style="font-weight:800;color:var(--accent-dark);font-size:15px;">${formatRp(t.pricePerLiter)}/L</div>
-            <div style="font-size:11px;font-weight:700;color:#92400e;">Laba: +${formatRp(profitL)}/L</div>
+            ${owner ? `<div style="font-size:11px;font-weight:700;color:#92400e;">Laba: +${formatRp(profitL)}/L</div>` : '<div style="font-size:11px;font-weight:700;color:#92400e;">Harga Eceran Aktif</div>'}
           </div>
           <div class="rice-metric" style="background:#fffbeb;border-color:#fde68a;">
             <div class="meta-label" style="color:#92400e;">Stok Kotak Eceran</div>
             <div style="font-weight:800;color:#b45309;font-size:15px;">${formatNum(t.stockLiters)} Liter</div>
-            <div style="font-size:11px;font-weight:700;color:var(--text-muted);">Modal Mix: ${formatRp(t.avgCostPerLiter)}/L</div>
+            ${owner ? `<div style="font-size:11px;font-weight:700;color:var(--text-muted);">Modal Mix: ${formatRp(t.avgCostPerLiter)}/L</div>` : `<div style="font-size:11px;font-weight:700;color:var(--text-muted);">Siap jual: ${Math.floor(Number(t.stockLiters) || 0)} L</div>`}
           </div>
         </div>
+        ${owner ? `
         <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:#92400e;background:var(--accent-soft);padding:6px 10px;border-radius:8px;border:1px solid #fde68a;">
           <span>Perkiraan Nilai Stok Kotak (Harga Jual)</span>
           <span>${formatRp(val)}</span>
-        </div>
+        </div>` : ''}
       </div>
     `;
   }).join('');
@@ -2555,8 +3288,11 @@ function renderRiceList() {
   const valSub = document.getElementById('stockValuationSub');
   const snap = buildStockSnapshot(state.riceTypes, state.retailTiers);
 
+  const owner = isOwnerUser();
   if (valSub) {
-    valSub.textContent = `Total ${formatNum(snap.totalBags)} Karung Utuh • Nilai Beli: ${formatRp(snap.totalBagsValue)}`;
+    valSub.textContent = owner
+      ? `Total ${formatNum(snap.totalBags)} Karung Utuh • Nilai Beli: ${formatRp(snap.totalBagsValue)}`
+      : `Total ${formatNum(snap.totalBags)} Karung Utuh di Gudang`;
   }
 
   if (state.riceTypes.length === 0) {
@@ -2580,24 +3316,24 @@ function renderRiceList() {
               ${escapeHtml(r.name)}
               ${isLowBag ? '<span class="badge badge-danger">Karung Utuh Tipis</span>' : ''}
             </div>
-            <div style="font-size:12px;color:var(--text-muted);font-weight:600;">1 Karung (${formatNum(kgBag)} kg) → <b>${formatNum(litBag)} Liter</b> • Modal ≈ <b>${formatRp(costL)}/L</b> (${formatRp(costKg)}/kg)</div>
+            <div style="font-size:12px;color:var(--text-muted);font-weight:600;">1 Karung (${formatNum(kgBag)} kg) → <b>${formatNum(litBag)} Liter</b>${owner ? ` • Modal ≈ <b>${formatRp(costL)}/L</b> (${formatRp(costKg)}/kg)` : ''}</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" onclick="performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung dari daftar stok')" ${canOpen ? '' : 'disabled style="opacity:0.45;"'} class="btn btn-amber-soft btn-xs">✂️ Buka 1 Krg</button>
-            <button type="button" onclick="openRiceModal('${escapeHtml(r.id)}')" class="btn btn-soft btn-xs">Edit</button>
-            <button type="button" onclick="deleteRiceType('${escapeHtml(r.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
+            ${owner ? `<button type="button" onclick="openRiceModal('${escapeHtml(r.id)}')" class="btn btn-soft btn-xs">Edit</button>` : ''}
+            ${owner ? `<button type="button" onclick="deleteRiceType('${escapeHtml(r.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>` : ''}
           </div>
         </div>
         <div class="rice-metrics">
           <div class="rice-metric">
             <div class="meta-label">Stok Karung Utuh</div>
             <div style="font-weight:800;color:var(--brand-dark);font-size:15px;">${formatNum(r.stockBags)} Karung</div>
-            <div style="font-size:11px;font-weight:700;color:var(--text-muted);">Nilai Beli: ${formatRp(bagsVal)}</div>
+            ${owner ? `<div style="font-size:11px;font-weight:700;color:var(--text-muted);">Nilai Beli: ${formatRp(bagsVal)}</div>` : `<div style="font-size:11px;font-weight:700;color:var(--text-muted);">≈ ${formatNum(round2((r.stockBags || 0) * litBag))} Liter</div>`}
           </div>
           <div class="rice-metric brand">
             <div class="meta-label" style="color:var(--brand-dark);">Jual Grosir / Karung</div>
             <div style="font-weight:800;color:var(--brand);font-size:15px;">${formatRp(r.sellPerBag)}</div>
-            <div style="font-size:11px;font-weight:700;color:var(--brand-dark);">Beli ${formatRp(r.costPerBag)} • Laba +${formatRp(r.sellPerBag - r.costPerBag)}</div>
+            ${owner ? `<div style="font-size:11px;font-weight:700;color:var(--brand-dark);">Beli ${formatRp(r.costPerBag)} • Laba +${formatRp(r.sellPerBag - r.costPerBag)}</div>` : '<div style="font-size:11px;font-weight:700;color:var(--brand-dark);">Harga Jual Per Karung</div>'}
           </div>
         </div>
       </div>
@@ -3123,7 +3859,7 @@ function renderHistoryList() {
         <div class="item-row" style="flex-direction:column;align-items:stretch;gap:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="font-size:12px;font-weight:700;color:var(--text-muted);">
-              ${tx.date} • ${tx.timestamp} ${payBadge} ${tx.customerName ? '• <b>' + escapeHtml(tx.customerName) + '</b>' : ''}
+              ${tx.date} • ${tx.timestamp} ${payBadge} ${tx.cashierName ? '<span class="badge badge-slate">👤 ' + escapeHtml(tx.cashierName) + '</span>' : ''} ${tx.customerName ? '• <b>' + escapeHtml(tx.customerName) + '</b>' : ''}
             </div>
             <div style="display:flex;gap:6px;">
               <button type="button" onclick="openReceiptForTx('${escapeHtml(tx.id)}')" class="btn btn-soft btn-xs">Struk</button>
@@ -3152,15 +3888,16 @@ function renderHistoryList() {
       const affects = typeof c.affectsProfit === 'boolean' ? c.affectsProfit : cat.affectsProfit;
       return `
         <div class="item-row">
-          <div>
+          <div style="min-width:0;flex:1;">
             <div class="item-title">
               ${cat.icon} ${escapeHtml(c.note)}
               ${affects ? '<span class="badge badge-danger">Biaya Laba</span>' : '<span class="badge badge-info">Non-Beban</span>'}
             </div>
-            <div class="item-sub">${c.date} • ${c.timestamp || ''} • ${cat.label}</div>
+            <div class="item-sub">${c.date} • ${c.timestamp || ''} • ${cat.label}${c.cashierName ? ' • 👤 ' + escapeHtml(c.cashierName) : ''}</div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
             <span style="font-weight:800;color:var(--danger);">-${formatRp(c.amount)}</span>
+            <button type="button" onclick="openEditCashOutModal('${escapeHtml(c.id)}')" class="btn btn-amber-soft btn-xs">✏️ Edit</button>
             <button type="button" onclick="deleteCashOut('${escapeHtml(c.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
           </div>
         </div>
@@ -3406,5 +4143,5 @@ window.addEventListener('DOMContentLoaded', () => {
   startLiveClock();
   setSaleMode('liter');
   setPaymentMethod('tunai');
-  syncStateFromServer();
+  initAuthSession();
 });

@@ -1047,11 +1047,12 @@ body {
 .bottom-nav-inner {
   max-width: 512px;
   margin: 0 auto;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
 }
 
 .bnav-btn {
+  flex: 1;
+  min-width: 0;
   border: none;
   background: transparent;
   padding: 9px 4px 10px;
@@ -1133,14 +1134,200 @@ body {
   font-size: 13.5px;
   font-weight: 700;
   box-shadow: var(--shadow-lg);
-  z-index: 80;
+  z-index: 95;
   max-width: 92vw;
   text-align: center;
 }
 
+/* ==================== MULTI-ACCOUNT LOGIN & ACCOUNT STRIP ==================== */
+body.is-logged-out {
+  padding-bottom: 0;
+  background: linear-gradient(155deg, #064e3b 0%, #15803d 55%, #14532d 100%);
+}
+
+.login-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  background: linear-gradient(155deg, #064e3b 0%, #15803d 55%, #14532d 100%);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  background: #ffffff;
+  border-radius: 22px;
+  padding: 24px 20px 22px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.28);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+}
+
+.login-brand {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.login-logo {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 10px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #15803d 0%, #d97706 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  box-shadow: 0 8px 18px rgba(21, 128, 61, 0.28);
+}
+
+.login-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 900;
+  color: var(--brand-darker);
+  letter-spacing: -0.01em;
+}
+
+.login-addr {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.login-role-pill {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent-light);
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.pw-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pw-input-wrap .input {
+  padding-right: 48px;
+}
+
+.pw-toggle-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: none;
+  background: var(--surface-alt);
+  color: var(--text-soft);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-error {
+  background: var(--danger-light);
+  color: #991b1b;
+  border: 1.5px solid #fca5a5;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.account-strip {
+  background: rgba(0, 0, 0, 0.24);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.account-strip-inner {
+  max-width: 512px;
+  margin: 0 auto;
+  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.account-user-info {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.account-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.role-pill-owner {
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.role-pill-kasir {
+  background: #dcfce7;
+  color: #166534;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.account-mini-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+  min-height: 28px;
+}
+
+.account-mini-btn.logout {
+  background: rgba(220, 38, 38, 0.32);
+  border-color: rgba(254, 202, 202, 0.45);
+}
+
 /* ==================== MOBILE-FIRST LOCKED (TIDAK BERUBAH KE DESKTOP) ==================== */
 @media (min-width: 560px) {
-  body {
+  body:not(.is-logged-out) {
     background: #e2e8f0;
   }
   .app-main {
