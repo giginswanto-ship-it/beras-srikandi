@@ -1,0 +1,13 @@
+{
+  "name": "duta-beras-srikandi",
+  "version": "2.0.0",
+  "description": "Aplikasi Kasir, Stok Beras, Kas Keluar Harian, dan Rekapitulasi Laba - Duta Beras Srikandi",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node scripts/build-single-file.js"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}

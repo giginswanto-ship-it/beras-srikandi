@@ -1,0 +1,226 @@
+{
+  "version": 4,
+  "storeName": "DUTA BERAS SRIKANDI",
+  "riceTypes": [
+    {
+      "id": "r1",
+      "name": "Pandan Wangi",
+      "kgPerBag": 25,
+      "litersPerKg": 1.25,
+      "litersPerBag": 31.25,
+      "costPerBag": 360000,
+      "sellPerBag": 390000,
+      "stockBags": 3
+    },
+    {
+      "id": "r2",
+      "name": "Setra Ramos / IR64",
+      "kgPerBag": 25,
+      "litersPerKg": 1.25,
+      "litersPerBag": 31.25,
+      "costPerBag": 315000,
+      "sellPerBag": 340000,
+      "stockBags": 5
+    },
+    {
+      "id": "r3",
+      "name": "Rojo Lele",
+      "kgPerBag": 25,
+      "litersPerKg": 1.25,
+      "litersPerBag": 31.25,
+      "costPerBag": 335000,
+      "sellPerBag": 365000,
+      "stockBags": 2
+    },
+    {
+      "id": "r4",
+      "name": "Beras Pulen Super",
+      "kgPerBag": 25,
+      "litersPerKg": 1.25,
+      "litersPerBag": 31.25,
+      "costPerBag": 325000,
+      "sellPerBag": 350000,
+      "stockBags": 4
+    }
+  ],
+  "retailTiers": [
+    {
+      "id": "t1",
+      "name": "Eceran Rp 12.000",
+      "pricePerLiter": 12000,
+      "avgCostPerLiter": 10080,
+      "stockLiters": 31.25,
+      "mixNotes": "Siap diisi / mix karung"
+    },
+    {
+      "id": "t2",
+      "name": "Eceran Rp 12.500",
+      "pricePerLiter": 12500,
+      "avgCostPerLiter": 10560,
+      "stockLiters": 31.25,
+      "mixNotes": "Siap diisi / mix karung"
+    },
+    {
+      "id": "t3",
+      "name": "Eceran Rp 13.000",
+      "pricePerLiter": 13000,
+      "avgCostPerLiter": 10880,
+      "stockLiters": 31.25,
+      "mixNotes": "Siap diisi / mix karung"
+    },
+    {
+      "id": "t4",
+      "name": "Eceran Rp 13.500",
+      "pricePerLiter": 13500,
+      "avgCostPerLiter": 11120,
+      "stockLiters": 31.25,
+      "mixNotes": "Siap diisi / mix karung"
+    },
+    {
+      "id": "t5",
+      "name": "Eceran Rp 14.000",
+      "pricePerLiter": 14000,
+      "avgCostPerLiter": 11520,
+      "stockLiters": 0,
+      "mixNotes": "Siap diisi / mix karung"
+    },
+    {
+      "id": "t6",
+      "name": "Eceran Rp 15.000",
+      "pricePerLiter": 15000,
+      "avgCostPerLiter": 12500,
+      "stockLiters": 0,
+      "mixNotes": "Siap diisi / mix karung"
+    },
+    {
+      "id": "t7",
+      "name": "Eceran Rp 22.000",
+      "pricePerLiter": 22000,
+      "avgCostPerLiter": 18500,
+      "stockLiters": 0,
+      "mixNotes": "Beras Khusus / Ketan / Merah"
+    }
+  ],
+  "sales": [],
+  "purchases": [],
+  "bagOpens": [],
+  "cashOuts": [],
+  "dailyCashOpenings": {},
+  "dailyStockSnapshots": {
+    "2026-12-27": {
+      "updatedAt": "13:34",
+      "totalBags": 14,
+      "totalLiters": 125,
+      "totalBagsValue": 4625000,
+      "totalRetailValue": 1593750,
+      "totalStockValue": 6218750,
+      "bagItems": [
+        {
+          "riceId": "r1",
+          "name": "Pandan Wangi",
+          "kgPerBag": 25,
+          "litersPerBag": 31.25,
+          "stockBags": 3,
+          "costPerBag": 360000,
+          "costPerLiter": 11520,
+          "bagsValue": 1080000
+        },
+        {
+          "riceId": "r2",
+          "name": "Setra Ramos / IR64",
+          "kgPerBag": 25,
+          "litersPerBag": 31.25,
+          "stockBags": 5,
+          "costPerBag": 315000,
+          "costPerLiter": 10080,
+          "bagsValue": 1575000
+        },
+        {
+          "riceId": "r3",
+          "name": "Rojo Lele",
+          "kgPerBag": 25,
+          "litersPerBag": 31.25,
+          "stockBags": 2,
+          "costPerBag": 335000,
+          "costPerLiter": 10720,
+          "bagsValue": 670000
+        },
+        {
+          "riceId": "r4",
+          "name": "Beras Pulen Super",
+          "kgPerBag": 25,
+          "litersPerBag": 31.25,
+          "stockBags": 4,
+          "costPerBag": 325000,
+          "costPerLiter": 10400,
+          "bagsValue": 1300000
+        }
+      ],
+      "retailItems": [
+        {
+          "tierId": "t1",
+          "name": "Eceran Rp 12.000",
+          "pricePerLiter": 12000,
+          "avgCostPerLiter": 10080,
+          "stockLiters": 31.25,
+          "retailValue": 375000,
+          "mixNotes": "Siap diisi / mix karung"
+        },
+        {
+          "tierId": "t2",
+          "name": "Eceran Rp 12.500",
+          "pricePerLiter": 12500,
+          "avgCostPerLiter": 10560,
+          "stockLiters": 31.25,
+          "retailValue": 390625,
+          "mixNotes": "Siap diisi / mix karung"
+        },
+        {
+          "tierId": "t3",
+          "name": "Eceran Rp 13.000",
+          "pricePerLiter": 13000,
+          "avgCostPerLiter": 10880,
+          "stockLiters": 31.25,
+          "retailValue": 406250,
+          "mixNotes": "Siap diisi / mix karung"
+        },
+        {
+          "tierId": "t4",
+          "name": "Eceran Rp 13.500",
+          "pricePerLiter": 13500,
+          "avgCostPerLiter": 11120,
+          "stockLiters": 31.25,
+          "retailValue": 421875,
+          "mixNotes": "Siap diisi / mix karung"
+        },
+        {
+          "tierId": "t5",
+          "name": "Eceran Rp 14.000",
+          "pricePerLiter": 14000,
+          "avgCostPerLiter": 11520,
+          "stockLiters": 0,
+          "retailValue": 0,
+          "mixNotes": "Siap diisi / mix karung"
+        },
+        {
+          "tierId": "t6",
+          "name": "Eceran Rp 15.000",
+          "pricePerLiter": 15000,
+          "avgCostPerLiter": 12500,
+          "stockLiters": 0,
+          "retailValue": 0,
+          "mixNotes": "Siap diisi / mix karung"
+        },
+        {
+          "tierId": "t7",
+          "name": "Eceran Rp 22.000",
+          "pricePerLiter": 22000,
+          "avgCostPerLiter": 18500,
+          "stockLiters": 0,
+          "retailValue": 0,
+          "mixNotes": "Beras Khusus / Ketan / Merah"
+        }
+      ]
+    }
+  }
+}

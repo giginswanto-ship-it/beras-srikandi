@@ -1,0 +1,3410 @@
+// =============================================================================
+// DUTA BERAS SRIKANDI — Aplikasi Dinamis Kasir, Kas Harian & Rekapitulasi Laba
+// =============================================================================
+
+const STORAGE_KEY = 'duta_beras_srikandi_v2';
+const DEFAULT_KG_PER_BAG = 25;
+const DEFAULT_LITERS_PER_KG = 1.25; // 1 liter beras ≈ 0,8 kg => 1 kg = 1,25 liter
+
+const EXPENSE_CATEGORIES = [
+  { id: 'operasional', label: 'Operasional Toko', affectsProfit: true, icon: '🏪', desc: 'Plastik, listrik, air, sewa' },
+  { id: 'transport', label: 'Transport & Kuli', affectsProfit: true, icon: '🚚', desc: 'Bensin, ongkir, bongkar muat' },
+  { id: 'gaji', label: 'Gaji & Makan', affectsProfit: true, icon: '👷', desc: 'Upah harian, makan karyawan' },
+  { id: 'lainnya', label: 'Biaya Lainnya', affectsProfit: true, icon: '🧾', desc: 'Biaya rutin toko lainnya' },
+  { id: 'belanja_stok', label: 'Belanja Stok Tunai', affectsProfit: false, icon: '📦', desc: 'Beli beras pakai uang laci' },
+  { id: 'setor_owner', label: 'Setor / Prive Owner', affectsProfit: false, icon: '💼', desc: 'Tarik/setor kas ke pemilik' }
+];
+
+const DEFAULT_STATE = {
+  version: 4,
+  storeName: 'DUTA BERAS SRIKANDI',
+  riceTypes: [
+    { id: 'r1', name: 'Pandan Wangi', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 360000, sellPerBag: 390000, stockBags: 3 },
+    { id: 'r2', name: 'Setra Ramos / IR64', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 315000, sellPerBag: 340000, stockBags: 5 },
+    { id: 'r3', name: 'Rojo Lele', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 335000, sellPerBag: 365000, stockBags: 2 },
+    { id: 'r4', name: 'Beras Pulen Super', kgPerBag: 25, litersPerKg: 1.25, litersPerBag: 31.25, costPerBag: 325000, sellPerBag: 350000, stockBags: 4 }
+  ],
+  retailTiers: [
+    { id: 't1', name: 'Eceran Rp 12.000', pricePerLiter: 12000, avgCostPerLiter: 10080, stockLiters: 31.25, mixNotes: 'Siap diisi / mix karung' },
+    { id: 't2', name: 'Eceran Rp 12.500', pricePerLiter: 12500, avgCostPerLiter: 10560, stockLiters: 31.25, mixNotes: 'Siap diisi / mix karung' },
+    { id: 't3', name: 'Eceran Rp 13.000', pricePerLiter: 13000, avgCostPerLiter: 10880, stockLiters: 31.25, mixNotes: 'Siap diisi / mix karung' },
+    { id: 't4', name: 'Eceran Rp 13.500', pricePerLiter: 13500, avgCostPerLiter: 11120, stockLiters: 31.25, mixNotes: 'Siap diisi / mix karung' },
+    { id: 't5', name: 'Eceran Rp 14.000', pricePerLiter: 14000, avgCostPerLiter: 11520, stockLiters: 0, mixNotes: 'Siap diisi / mix karung' },
+    { id: 't6', name: 'Eceran Rp 15.000', pricePerLiter: 15000, avgCostPerLiter: 12500, stockLiters: 0, mixNotes: 'Siap diisi / mix karung' },
+    { id: 't7', name: 'Eceran Rp 22.000', pricePerLiter: 22000, avgCostPerLiter: 18500, stockLiters: 0, mixNotes: 'Beras Khusus / Ketan / Merah' }
+  ],
+  sales: [],
+  purchases: [],
+  bagOpens: [],
+  cashOuts: [],
+  dailyCashOpenings: {},
+  dailyStockSnapshots: {}
+};
+
+// App Runtime State
+let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+let isServerOnline = false;
+let currentTab = 'kasir';
+let saleMode = 'liter';
+let selectedRetailTierId = 't1';
+let paymentMethod = 'tunai';
+let cart = [];
+let selectedExpenseCat = 'operasional';
+let activeDate = getLocalDateStr();
+let kasDate = activeDate;
+let reportMode = 'daily'; // 'daily' | 'range' | '7days' | 'month' | 'all'
+let reportDate = activeDate;
+let reportStartDate = activeDate;
+let reportEndDate = activeDate;
+let lastSystemToday = activeDate;
+let historySubTab = 'sales'; // 'sales' | 'cashouts' | 'bagopens' | 'purchases'
+let lastReceiptText = '';
+let lastReceiptTx = null;
+let thermalSize = (function () {
+  try { return localStorage.getItem('duta_beras_thermal_size') || '58mm'; } catch (e) { return '58mm'; }
+})();
+let manualAutoPrint = (function () {
+  try { return localStorage.getItem('duta_beras_auto_print') === 'true'; } catch (e) { return false; }
+})();
+let serverThermalPrinter = null;
+let serverPrintersList = [];
+let btPrinterDevice = null;
+let btPrinterChar = null;
+let toastTimer = null;
+
+const THERMAL_PROFILES = {
+  '58mm': { id: '58mm', label: '58 mm', cols: 32, pageWidth: '58mm', printWidth: '48mm', printFont: '10.5px', previewFont: '11px', previewW: '255px' },
+  '80mm': { id: '80mm', label: '80 mm', cols: 42, pageWidth: '80mm', printWidth: '72mm', printFont: '12px', previewFont: '11.5px', previewW: '335px' },
+  '110mm': { id: '110mm', label: '110 mm', cols: 56, pageWidth: '110mm', printWidth: '100mm', printFont: '12.5px', previewFont: '10.5px', previewW: '415px' }
+};
+
+// =============================================================================
+// HELPERS
+// =============================================================================
+function round2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function getLocalDateStr(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getLocalTimeStr(d = new Date()) {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function parseDateLocal(dateStr) {
+  const [y, m, d] = (dateStr || getLocalDateStr()).split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+function formatDateId(dateStr, includeYear = true) {
+  const d = parseDateLocal(dateStr);
+  const opts = { weekday: 'short', day: 'numeric', month: 'short' };
+  if (includeYear) opts.year = 'numeric';
+  return d.toLocaleDateString('id-ID', opts);
+}
+
+function formatRp(num) {
+  const n = Math.round(Number(num) || 0);
+  const sign = n < 0 ? '-' : '';
+  return sign + 'Rp ' + Math.abs(n).toLocaleString('id-ID');
+}
+
+function formatNum(num) {
+  const n = round2(num);
+  return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, '');
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getKgPerBag(rice) {
+  return (rice && Number(rice.kgPerBag) > 0) ? Number(rice.kgPerBag) : DEFAULT_KG_PER_BAG;
+}
+
+function getLitersPerKg(rice) {
+  if (rice && Number(rice.litersPerKg) > 0) return Number(rice.litersPerKg);
+  if (rice && Number(rice.litersPerBag) > 0) return round2(Number(rice.litersPerBag) / getKgPerBag(rice));
+  return DEFAULT_LITERS_PER_KG;
+}
+
+function getLitersPerBag(rice) {
+  if (rice && Number(rice.litersPerBag) > 0) return Number(rice.litersPerBag);
+  return round2(getKgPerBag(rice) * getLitersPerKg(rice));
+}
+
+function getCostPerLiter(rice) {
+  const liters = getLitersPerBag(rice);
+  if (!rice || !liters) return 0;
+  return rice.costPerBag / liters;
+}
+
+function getCostPerKg(rice) {
+  const kg = getKgPerBag(rice);
+  if (!rice || !kg) return 0;
+  return rice.costPerBag / kg;
+}
+
+function getCategoryMeta(id) {
+  return EXPENSE_CATEGORIES.find(c => c.id === id) || EXPENSE_CATEGORIES[0];
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+}
+
+function saveLocalCache() {
+  try {
+    if (!state.dailyStockSnapshots) state.dailyStockSnapshots = {};
+    state.dailyStockSnapshots[getLocalDateStr()] = buildStockSnapshot(state.riceTypes, state.retailTiers);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      version: 4,
+      storeName: state.storeName,
+      riceTypes: state.riceTypes,
+      retailTiers: state.retailTiers || [],
+      sales: state.sales,
+      purchases: state.purchases,
+      bagOpens: state.bagOpens || [],
+      cashOuts: state.cashOuts,
+      dailyCashOpenings: state.dailyCashOpenings,
+      dailyStockSnapshots: state.dailyStockSnapshots
+    }));
+  } catch (e) {
+    console.warn('Gagal simpan cache lokal:', e);
+  }
+}
+
+function loadLocalCache() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.riceTypes)) {
+        const def = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        return {
+          ...def,
+          ...parsed,
+          retailTiers: Array.isArray(parsed.retailTiers) && parsed.retailTiers.length > 0 ? parsed.retailTiers : def.retailTiers,
+          sales: Array.isArray(parsed.sales) ? parsed.sales : [],
+          purchases: Array.isArray(parsed.purchases) ? parsed.purchases : [],
+          bagOpens: Array.isArray(parsed.bagOpens) ? parsed.bagOpens : [],
+          cashOuts: Array.isArray(parsed.cashOuts) ? parsed.cashOuts : [],
+          dailyCashOpenings: parsed.dailyCashOpenings || {},
+          dailyStockSnapshots: parsed.dailyStockSnapshots || {}
+        };
+      }
+    }
+  } catch (e) {
+    console.warn('Gagal baca cache lokal:', e);
+  }
+  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+}
+
+function setConnectionStatus(online) {
+  isServerOnline = online;
+  const pill = document.getElementById('connectionPill');
+  const txt = document.getElementById('connectionText');
+  if (online) {
+    pill.classList.remove('offline');
+    txt.textContent = 'Database Server';
+  } else {
+    pill.classList.add('offline');
+    txt.textContent = 'Mode Offline Lokal';
+  }
+}
+
+// =============================================================================
+// API LAYER (Server Node.js dengan fallback otomatis ke localStorage)
+// =============================================================================
+async function apiFetch(url, options = {}) {
+  const res = await fetch(url, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `HTTP ${res.status}`);
+  }
+  return data;
+}
+
+async function syncStateFromServer() {
+  try {
+    const data = await apiFetch('/api/state');
+    const def = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    state = {
+      version: 4,
+      storeName: data.storeName || 'DUTA BERAS SRIKANDI',
+      riceTypes: Array.isArray(data.riceTypes) ? data.riceTypes : [],
+      retailTiers: Array.isArray(data.retailTiers) && data.retailTiers.length > 0 ? data.retailTiers : def.retailTiers,
+      sales: Array.isArray(data.sales) ? data.sales : [],
+      purchases: Array.isArray(data.purchases) ? data.purchases : [],
+      bagOpens: Array.isArray(data.bagOpens) ? data.bagOpens : [],
+      cashOuts: Array.isArray(data.cashOuts) ? data.cashOuts : [],
+      dailyCashOpenings: data.dailyCashOpenings || {},
+      dailyStockSnapshots: data.dailyStockSnapshots || {}
+    };
+    setConnectionStatus(true);
+    saveLocalCache();
+  } catch (err) {
+    setConnectionStatus(false);
+    state = loadLocalCache();
+  }
+  if (!state.retailTiers.some(t => t.id === selectedRetailTierId) && state.retailTiers[0]) {
+    selectedRetailTierId = state.retailTiers[0].id;
+  }
+  // Deteksi otomatis printer thermal yang terinstal (saat pakai server lokal)
+  if (isServerOnline) {
+    detectServerPrinters();
+  } else {
+    renderPrinterStatusUI();
+  }
+  refreshAllViews();
+}
+
+// =============================================================================
+// DETEKSI & CETAK OTOMATIS PRINTER THERMAL (WINDOWS SERVER / BLUETOOTH / BROWSER)
+// =============================================================================
+function isThermalPrinterReady() {
+  return Boolean(btPrinterChar || serverThermalPrinter || manualAutoPrint);
+}
+
+async function detectServerPrinters() {
+  try {
+    const info = await apiFetch('/api/printers');
+    serverThermalPrinter = info.thermalInstalled ? info.detectedPrinter : null;
+    serverPrintersList = Array.isArray(info.printers) ? info.printers : [];
+  } catch (e) {
+    serverThermalPrinter = null;
+    serverPrintersList = [];
+  }
+  renderPrinterStatusUI();
+}
+
+function togglePrinterSettings() {
+  const panel = document.getElementById('printerSettingsPanel');
+  if (!panel) return;
+  panel.classList.toggle('hidden');
+  renderPrinterStatusUI();
+}
+
+function onToggleManualAutoPrint() {
+  const chk = document.getElementById('chkManualAutoPrint');
+  manualAutoPrint = Boolean(chk && chk.checked);
+  try { localStorage.setItem('duta_beras_auto_print', manualAutoPrint ? 'true' : 'false'); } catch (e) {}
+  renderPrinterStatusUI();
+  showToast(manualAutoPrint
+    ? `🖨️ Cetak otomatis aktif (${thermalSize})`
+    : '💾 Mode simpan transaksi saja (tanpa cetak otomatis)');
+}
+
+function renderPrinterStatusUI() {
+  const statusEl = document.getElementById('kasirPrinterStatusText');
+  const subEl = document.getElementById('kasirPrinterStatusSub');
+  const chk = document.getElementById('chkManualAutoPrint');
+  const btBtn = document.getElementById('btnConnectBtPrinter');
+  const prof = THERMAL_PROFILES[thermalSize] || THERMAL_PROFILES['58mm'];
+
+  if (chk) chk.checked = manualAutoPrint;
+
+  ['58mm', '80mm', '110mm'].forEach(sz => {
+    const b = document.getElementById('btnKasirThermal' + sz.replace('mm', ''));
+    if (b) b.className = sz === prof.id ? 'btn btn-brand btn-xs' : 'btn btn-soft btn-xs';
+  });
+
+  if (btBtn) {
+    if (btPrinterChar) {
+      btBtn.textContent = '🟢 BT Aktif';
+      btBtn.className = 'btn btn-brand-soft btn-xs';
+    } else {
+      btBtn.textContent = '🔗 Bluetooth';
+      btBtn.className = 'btn btn-soft btn-xs';
+    }
+  }
+
+  if (!statusEl || !subEl) return;
+  if (btPrinterChar) {
+    statusEl.style.color = 'var(--brand-dark)';
+    statusEl.textContent = `🟢 Printer Bluetooth Siap (${btPrinterDevice?.name || 'Thermal'}) • ${prof.label}`;
+    subEl.textContent = 'Klik Simpan → transaksi tersimpan & langsung cetak otomatis';
+  } else if (serverThermalPrinter) {
+    statusEl.style.color = 'var(--brand-dark)';
+    statusEl.textContent = `🟢 Printer Terinstal: ${serverThermalPrinter} • ${prof.label}`;
+    subEl.textContent = 'Klik Simpan → transaksi tersimpan & langsung print otomatis';
+  } else if (manualAutoPrint) {
+    statusEl.style.color = 'var(--brand-dark)';
+    statusEl.textContent = `🟢 Cetak Otomatis Aktif (Browser) • ${prof.label}`;
+    subEl.textContent = 'Klik Simpan → transaksi tersimpan & langsung buka cetak thermal';
+  } else {
+    statusEl.style.color = 'var(--text-soft)';
+    statusEl.textContent = `⚪ Printer Thermal Belum Terinstal (${prof.label})`;
+    subEl.textContent = 'Klik Simpan → cukup menyimpan transaksi saja';
+  }
+}
+
+async function connectBluetoothThermalPrinter() {
+  if (!navigator.bluetooth) {
+    showToast('Browser ini belum mendukung Web Bluetooth. Gunakan Chrome di HP Android atau aktifkan printer via ⚙️.');
+    return;
+  }
+  try {
+    const optionalServices = [
+      '000018f0-0000-1000-8000-00805f9b34fb',
+      '0000ff00-0000-1000-8000-00805f9b34fb',
+      '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+      'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
+    ];
+    const device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices
+    });
+    const server = await device.gatt.connect();
+    let writableChar = null;
+    for (const svcUuid of optionalServices) {
+      try {
+        const svc = await server.getPrimaryService(svcUuid);
+        const chars = await svc.getCharacteristics();
+        writableChar = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+        if (writableChar) break;
+      } catch (e) {}
+    }
+    if (!writableChar) {
+      throw new Error('Karakteristik cetak ESC/POS tidak ditemukan pada perangkat ini');
+    }
+    btPrinterDevice = device;
+    btPrinterChar = writableChar;
+    device.addEventListener('gattserverdisconnected', () => {
+      btPrinterChar = null;
+      renderPrinterStatusUI();
+      showToast('Printer Bluetooth terputus');
+    });
+    renderPrinterStatusUI();
+    showToast(`🟢 Terhubung ke printer ${device.name || 'Bluetooth Thermal'}!`);
+  } catch (err) {
+    if (err && err.name === 'NotFoundError') return; // user cancelled picker
+    showToast('Gagal hubungkan Bluetooth: ' + (err.message || err));
+  }
+}
+
+async function sendTextToBluetoothPrinter(text) {
+  if (!btPrinterChar) throw new Error('Printer Bluetooth belum terhubung');
+  const encoder = new TextEncoder();
+  const initCmd = new Uint8Array([0x1B, 0x40]); // ESC @ init
+  const bodyBytes = encoder.encode(text + '\n\n\n');
+  const full = new Uint8Array(initCmd.length + bodyBytes.length);
+  full.set(initCmd, 0);
+  full.set(bodyBytes, initCmd.length);
+
+  const chunkSize = 100;
+  for (let i = 0; i < full.length; i += chunkSize) {
+    const slice = full.slice(i, i + chunkSize);
+    if (btPrinterChar.properties.writeWithoutResponse) {
+      await btPrinterChar.writeValueWithoutResponse(slice);
+    } else {
+      await btPrinterChar.writeValue(slice);
+    }
+  }
+}
+
+function showLastSavedTxBanner(tx, statusMsg) {
+  const bar = document.getElementById('lastSavedTxBar');
+  const title = document.getElementById('lastSavedTxTitle');
+  const sub = document.getElementById('lastSavedTxSub');
+  if (!bar) return;
+  bar.classList.remove('hidden');
+  if (title) title.textContent = `✅ Transaksi #${String(tx.id || '').slice(-6)} (${formatRp(tx.total)}) tersimpan!`;
+  if (sub) sub.textContent = statusMsg;
+}
+
+function openLastSavedReceipt() {
+  if (!lastReceiptTx) return;
+  openReceiptModalWithTx(lastReceiptTx);
+}
+
+// =============================================================================
+// COMPUTATION ENGINE (REKAP HARIAN, POSISI STOK HARIAN & PERKIRAAN LABA)
+// =============================================================================
+function buildStockSnapshot(riceTypes, retailTiers) {
+  let totalBags = 0;
+  let totalLiters = 0;
+  let totalBagsValue = 0;
+  let totalRetailValue = 0;
+
+  const bagItems = (riceTypes || []).map(r => {
+    const kgPerBag = getKgPerBag(r);
+    const litersPerBag = getLitersPerBag(r);
+    const stockBags = round2(Number(r.stockBags) || 0);
+    const costPerBag = Math.round(Number(r.costPerBag) || 0);
+    const costPerLiter = litersPerBag > 0 ? Math.round(costPerBag / litersPerBag) : 0;
+    const bagsValue = Math.round(stockBags * costPerBag);
+
+    totalBags = round2(totalBags + stockBags);
+    totalBagsValue += bagsValue;
+
+    return {
+      riceId: r.id,
+      name: r.name,
+      kgPerBag,
+      litersPerBag,
+      stockBags,
+      costPerBag,
+      costPerLiter,
+      bagsValue
+    };
+  });
+
+  const retailItems = (retailTiers || []).map(t => {
+    const stockLiters = round2(Number(t.stockLiters) || 0);
+    const pricePerLiter = Math.round(Number(t.pricePerLiter) || 0);
+    const avgCostPerLiter = Math.round(Number(t.avgCostPerLiter) || 0);
+    // Perkiraan nilai stok eceran berdasarkan harga jual per liter
+    const retailValue = Math.round(stockLiters * pricePerLiter);
+
+    totalLiters = round2(totalLiters + stockLiters);
+    totalRetailValue += retailValue;
+
+    return {
+      tierId: t.id,
+      name: t.name,
+      pricePerLiter,
+      avgCostPerLiter,
+      stockLiters,
+      retailValue,
+      mixNotes: t.mixNotes || ''
+    };
+  });
+
+  return {
+    updatedAt: getLocalTimeStr(),
+    totalBags,
+    totalLiters,
+    totalBagsValue: Math.round(totalBagsValue),
+    totalRetailValue: Math.round(totalRetailValue),
+    totalStockValue: Math.round(totalBagsValue + totalRetailValue),
+    bagItems,
+    retailItems
+  };
+}
+
+function getStockSnapshotForDate(dateStr) {
+  const todayStr = getLocalDateStr();
+  if (!dateStr || dateStr === todayStr) {
+    return buildStockSnapshot(state.riceTypes, state.retailTiers);
+  }
+  return (state.dailyStockSnapshots && state.dailyStockSnapshots[dateStr]) || null;
+}
+
+function computeRecapForRecords(sales, purchases, cashOuts, openingCash = 0, label = '', bagOpens = []) {
+  let omzet = 0;
+  let omzetCash = 0;
+  let omzetNonCash = 0;
+  let totalCost = 0;
+  let grossProfit = 0;
+  let literSold = 0;
+  let literOmzet = 0;
+  let bagSold = 0;
+  let bagOmzet = 0;
+  const byRice = {};
+
+  for (const tx of sales) {
+    const tTotal = Number(tx.total) || 0;
+    const tCost = Number(tx.totalCost) || 0;
+    const tProfit = Number(tx.totalProfit) || 0;
+    omzet += tTotal;
+    totalCost += tCost;
+    grossProfit += tProfit;
+
+    if ((tx.paymentMethod || 'tunai') === 'tunai') {
+      omzetCash += tTotal;
+    } else {
+      omzetNonCash += tTotal;
+    }
+
+    for (const item of (tx.items || [])) {
+      const key = item.riceName || 'Lainnya';
+      if (!byRice[key]) {
+        byRice[key] = { name: key, liters: 0, bags: 0, omzet: 0, cost: 0, profit: 0 };
+      }
+      if (item.mode === 'karung') {
+        bagSold = round2(bagSold + (Number(item.qty) || 0));
+        bagOmzet += Number(item.subtotal) || 0;
+        byRice[key].bags = round2(byRice[key].bags + (Number(item.qty) || 0));
+      } else {
+        literSold = round2(literSold + (Number(item.qty) || 0));
+        literOmzet += Number(item.subtotal) || 0;
+        byRice[key].liters = round2(byRice[key].liters + (Number(item.qty) || 0));
+      }
+      byRice[key].omzet += Number(item.subtotal) || 0;
+      byRice[key].cost += Number(item.totalCost) || 0;
+      byRice[key].profit += Number(item.profit) || 0;
+    }
+  }
+
+  let purchaseBags = 0;
+  let purchaseLiters = 0;
+  let purchaseTotal = 0;
+  for (const p of purchases) {
+    purchaseBags = round2(purchaseBags + (Number(p.bags) || 0));
+    purchaseLiters = round2(purchaseLiters + (Number(p.addedLiters) || 0));
+    purchaseTotal += Number(p.totalBuy) || 0;
+  }
+
+  let operationalExpense = 0;
+  let nonOperationalCashOut = 0;
+  let totalCashOut = 0;
+  const cashOutByCategory = {};
+
+  for (const c of cashOuts) {
+    const amt = Number(c.amount) || 0;
+    totalCashOut += amt;
+    const cat = getCategoryMeta(c.category);
+    const affectsProfit = typeof c.affectsProfit === 'boolean' ? c.affectsProfit : cat.affectsProfit;
+
+    if (affectsProfit) operationalExpense += amt;
+    else nonOperationalCashOut += amt;
+
+    if (!cashOutByCategory[cat.id]) {
+      cashOutByCategory[cat.id] = { id: cat.id, label: cat.label, icon: cat.icon, affectsProfit, total: 0, count: 0 };
+    }
+    cashOutByCategory[cat.id].total += amt;
+    cashOutByCategory[cat.id].count += 1;
+  }
+
+  const estimatedNetProfit = grossProfit - operationalExpense;
+  const netCashFlow = omzetCash - totalCashOut;
+  const estimatedDrawerCash = openingCash + omzetCash - totalCashOut;
+  const profitMarginPct = omzet > 0 ? round2((estimatedNetProfit / omzet) * 100) : 0;
+
+  return {
+    label,
+    salesCount: sales.length,
+    purchasesCount: purchases.length,
+    cashOutsCount: cashOuts.length,
+    omzet: Math.round(omzet),
+    omzetCash: Math.round(omzetCash),
+    omzetNonCash: Math.round(omzetNonCash),
+    totalCost: Math.round(totalCost),
+    grossProfit: Math.round(grossProfit),
+    operationalExpense: Math.round(operationalExpense),
+    nonOperationalCashOut: Math.round(nonOperationalCashOut),
+    totalCashOut: Math.round(totalCashOut),
+    estimatedNetProfit: Math.round(estimatedNetProfit),
+    profitMarginPct,
+    openingCash: Math.round(openingCash),
+    netCashFlow: Math.round(netCashFlow),
+    estimatedDrawerCash: Math.round(estimatedDrawerCash),
+    literSold,
+    literOmzet: Math.round(literOmzet),
+    bagSold,
+    bagOmzet: Math.round(bagOmzet),
+    purchaseBags,
+    purchaseLiters,
+    purchaseTotal: Math.round(purchaseTotal),
+    bagOpensCount: bagOpens.length,
+    openedBagsTotal: round2(bagOpens.reduce((s, b) => s + (Number(b.bags) || 0), 0)),
+    openedLitersTotal: round2(bagOpens.reduce((s, b) => s + (Number(b.addedLiters) || 0), 0)),
+    byRice: Object.values(byRice).sort((a, b) => b.omzet - a.omzet),
+    cashOutByCategory: Object.values(cashOutByCategory).sort((a, b) => b.total - a.total)
+  };
+}
+
+function computeDailyRecap(dateStr) {
+  const sales = state.sales.filter(s => s.date === dateStr);
+  const purchases = state.purchases.filter(p => p.date === dateStr);
+  const bagOpens = (state.bagOpens || []).filter(b => b.date === dateStr);
+  const cashOuts = state.cashOuts.filter(c => c.date === dateStr);
+  const openingCash = Number((state.dailyCashOpenings || {})[dateStr]) || 0;
+  return {
+    date: dateStr,
+    stockSnapshot: getStockSnapshotForDate(dateStr),
+    ...computeRecapForRecords(sales, purchases, cashOuts, openingCash, formatDateId(dateStr), bagOpens)
+  };
+}
+
+function getAllActiveDates() {
+  const set = new Set([getLocalDateStr()]);
+  state.sales.forEach(s => s.date && set.add(s.date));
+  state.purchases.forEach(p => p.date && set.add(p.date));
+  (state.bagOpens || []).forEach(b => b.date && set.add(b.date));
+  state.cashOuts.forEach(c => c.date && set.add(c.date));
+  Object.keys(state.dailyCashOpenings || {}).forEach(d => d && set.add(d));
+  Object.keys(state.dailyStockSnapshots || {}).forEach(d => d && set.add(d));
+  return Array.from(set).sort((a, b) => b.localeCompare(a));
+}
+
+function getFilteredPeriodData() {
+  const todayStr = getLocalDateStr();
+  const allBagOpens = state.bagOpens || [];
+  if (reportMode === 'daily') {
+    const sales = state.sales.filter(s => s.date === reportDate);
+    const purchases = state.purchases.filter(p => p.date === reportDate);
+    const bagOpens = allBagOpens.filter(b => b.date === reportDate);
+    const cashOuts = state.cashOuts.filter(c => c.date === reportDate);
+    const opening = Number((state.dailyCashOpenings || {})[reportDate]) || 0;
+    const isToday = reportDate === todayStr;
+    const label = `Rekap Harian — ${formatDateId(reportDate)}${isToday ? ' (Hari Ini)' : ''}`;
+    return { sales, purchases, bagOpens, cashOuts, recap: computeRecapForRecords(sales, purchases, cashOuts, opening, label, bagOpens) };
+  }
+
+  if (reportMode === 'range') {
+    const sDate = reportStartDate || todayStr;
+    const eDate = reportEndDate || todayStr;
+    const startStr = sDate <= eDate ? sDate : eDate;
+    const endStr = sDate <= eDate ? eDate : sDate;
+    const sales = state.sales.filter(s => s.date >= startStr && s.date <= endStr);
+    const purchases = state.purchases.filter(p => p.date >= startStr && p.date <= endStr);
+    const bagOpens = allBagOpens.filter(b => b.date >= startStr && b.date <= endStr);
+    const cashOuts = state.cashOuts.filter(c => c.date >= startStr && c.date <= endStr);
+    const label = `Rekap Rentang (${formatDateId(startStr, false)} – ${formatDateId(endStr)})`;
+    return { sales, purchases, bagOpens, cashOuts, recap: computeRecapForRecords(sales, purchases, cashOuts, 0, label, bagOpens) };
+  }
+
+  if (reportMode === '7days') {
+    const end = parseDateLocal(todayStr);
+    const start = new Date(end);
+    start.setDate(start.getDate() - 6);
+    const startStr = getLocalDateStr(start);
+    const sales = state.sales.filter(s => s.date >= startStr && s.date <= todayStr);
+    const purchases = state.purchases.filter(p => p.date >= startStr && p.date <= todayStr);
+    const bagOpens = allBagOpens.filter(b => b.date >= startStr && b.date <= todayStr);
+    const cashOuts = state.cashOuts.filter(c => c.date >= startStr && c.date <= todayStr);
+    const label = `Rekap 7 Hari Terakhir (${formatDateId(startStr, false)} – ${formatDateId(todayStr, false)})`;
+    return { sales, purchases, bagOpens, cashOuts, recap: computeRecapForRecords(sales, purchases, cashOuts, 0, label, bagOpens) };
+  }
+
+  if (reportMode === 'month') {
+    const ym = todayStr.slice(0, 7);
+    const sales = state.sales.filter(s => (s.date || '').startsWith(ym));
+    const purchases = state.purchases.filter(p => (p.date || '').startsWith(ym));
+    const bagOpens = allBagOpens.filter(b => (b.date || '').startsWith(ym));
+    const cashOuts = state.cashOuts.filter(c => (c.date || '').startsWith(ym));
+    const monthName = parseDateLocal(todayStr).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const label = `Rekap Bulan ${monthName}`;
+    return { sales, purchases, bagOpens, cashOuts, recap: computeRecapForRecords(sales, purchases, cashOuts, 0, label, bagOpens) };
+  }
+
+  return {
+    sales: state.sales,
+    purchases: state.purchases,
+    bagOpens: allBagOpens,
+    cashOuts: state.cashOuts,
+    recap: computeRecapForRecords(state.sales, state.purchases, state.cashOuts, 0, 'Rekap Keseluruhan Riwayat', allBagOpens)
+  };
+}
+
+// =============================================================================
+// SISTEM PENANGGALAN GLOBAL & JAM REAL-TIME
+// =============================================================================
+function toggleGlobalDateBar() {
+  const bar = document.getElementById('globalDateBar');
+  if (!bar) return;
+  bar.classList.toggle('hidden');
+  const inp = document.getElementById('activeDateInput');
+  if (inp) inp.value = activeDate;
+}
+
+function syncAllDateInputs() {
+  const todayStr = getLocalDateStr();
+  const isToday = activeDate === todayStr;
+
+  const hDate = document.getElementById('headerDate');
+  if (hDate) hDate.textContent = '📅 ' + formatDateId(activeDate);
+
+  ['activeDateInput', 'kasirDateInput', 'kasDateInput', 'buyDateInput', 'openBagDateInput'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = activeDate;
+  });
+
+  const banner = document.getElementById('backdateNoticeBar');
+  const noticeText = document.getElementById('backdateNoticeText');
+  if (banner) {
+    banner.classList.toggle('hidden', isToday);
+    if (!isToday && noticeText) {
+      noticeText.textContent = `📅 Tanggal Aktif: ${formatDateId(activeDate)} (Bukan Hari Ini)`;
+    }
+  }
+}
+
+function setGlobalActiveDate(dateStr, announce = false) {
+  const next = dateStr || getLocalDateStr();
+  activeDate = next;
+  kasDate = next;
+  reportDate = next;
+  syncAllDateInputs();
+  renderHeaderPulse();
+  renderKasView();
+  renderReportView();
+  if (announce) {
+    const isToday = next === getLocalDateStr();
+    showToast(isToday ? '📅 Kembali ke tanggal Hari Ini' : `📅 Tanggal aktif: ${formatDateId(next)}`);
+  }
+}
+
+function onGlobalDateChange() {
+  const val = document.getElementById('activeDateInput')?.value;
+  if (val) setGlobalActiveDate(val, true);
+}
+
+function shiftActiveDate(days) {
+  const d = parseDateLocal(activeDate);
+  d.setDate(d.getDate() + days);
+  setGlobalActiveDate(getLocalDateStr(d), true);
+}
+
+function setActiveDateToday() {
+  setGlobalActiveDate(getLocalDateStr(), true);
+  const bar = document.getElementById('globalDateBar');
+  if (bar) bar.classList.add('hidden');
+}
+
+function onFormDateChange(inputId) {
+  const val = document.getElementById(inputId)?.value;
+  if (!val) return;
+  setGlobalActiveDate(val, false);
+}
+
+function startLiveClock() {
+  function tick() {
+    const now = new Date();
+    const clockEl = document.getElementById('headerClock');
+    if (clockEl) {
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      clockEl.textContent = `🕒 ${hh}:${mm}:${ss}`;
+    }
+    const sysToday = getLocalDateStr(now);
+    if (sysToday !== lastSystemToday) {
+      const wasFollowingToday = activeDate === lastSystemToday;
+      lastSystemToday = sysToday;
+      if (wasFollowingToday) {
+        setGlobalActiveDate(sysToday, false);
+        showToast('📅 Hari berganti: ' + formatDateId(sysToday));
+      }
+    }
+  }
+  tick();
+  setInterval(tick, 1000);
+}
+
+// =============================================================================
+// HEADER PULSE & TAB NAVIGATION
+// =============================================================================
+function renderHeaderPulse() {
+  const todayStr = getLocalDateStr();
+  const displayDate = activeDate || todayStr;
+  const isToday = displayDate === todayStr;
+  const dayRecap = computeDailyRecap(displayDate);
+  const stockSnap = getStockSnapshotForDate(displayDate) || buildStockSnapshot(state.riceTypes, state.retailTiers);
+
+  const omzetLbl = document.getElementById('pulseOmzetLabel');
+  const kasLbl = document.getElementById('pulseCashOutLabel');
+  if (omzetLbl) omzetLbl.textContent = isToday ? 'Omzet Hari Ini' : `Omzet (${formatDateId(displayDate, false)})`;
+  if (kasLbl) kasLbl.textContent = isToday ? 'Kas Keluar Hari Ini' : 'Kas Keluar';
+
+  document.getElementById('pulseOmzet').textContent = formatRp(dayRecap.omzet);
+  document.getElementById('pulseCashOut').textContent = formatRp(dayRecap.totalCashOut);
+  const netEl = document.getElementById('pulseNetProfit');
+  netEl.textContent = formatRp(dayRecap.estimatedNetProfit);
+  netEl.className = 'pulse-val ' + (dayRecap.estimatedNetProfit < 0 ? 'rose' : 'amber');
+  document.getElementById('pulseDrawer').textContent = formatRp(dayRecap.estimatedDrawerCash);
+
+  const stockValEl = document.getElementById('pulseStockVal');
+  const stockQtyEl = document.getElementById('pulseStockQty');
+  if (stockValEl) stockValEl.textContent = formatRp(stockSnap.totalStockValue);
+  if (stockQtyEl) stockQtyEl.textContent = `${formatNum(stockSnap.totalBags)} Krg • ${formatNum(stockSnap.totalLiters)} L`;
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  ['kasir', 'kas', 'stok', 'laporan'].forEach(id => {
+    document.getElementById('view-' + id).classList.toggle('hidden', id !== tab);
+    document.getElementById('bnav-' + id).classList.toggle('active', id === tab);
+    document.getElementById('dnav-' + id).classList.toggle('active', id === tab);
+  });
+
+  if (tab === 'kasir') {
+    populateRiceSelects();
+    updateKasirCalc();
+  } else if (tab === 'kas') {
+    renderKasView();
+  } else if (tab === 'stok') {
+    populateRiceSelects();
+    onBuyRiceChange();
+    renderOpenBagBoard();
+    updateOpenBagPreview();
+    renderRetailTierList();
+    renderRiceList();
+  } else if (tab === 'laporan') {
+    renderReportView();
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function refreshAllViews() {
+  renderHeaderPulse();
+  populateRiceSelects();
+  renderKasirRetailTiers();
+  updateKasirCalc();
+  renderCart();
+  renderKasView();
+  onBuyRiceChange();
+  renderOpenBagBoard();
+  updateOpenBagPreview();
+  renderRetailTierList();
+  renderRiceList();
+  renderReportView();
+}
+
+// =============================================================================
+// TAB 1: KASIR PENJUALAN (ECER: TIPE HARGA MIX | KARUNG: PER JENIS BERAS)
+// =============================================================================
+function setSaleMode(mode) {
+  saleMode = mode;
+  const btnLiter = document.getElementById('btnModeLiter');
+  const btnKarung = document.getElementById('btnModeKarung');
+  const title = document.getElementById('kasirFormTitle');
+  const sub = document.getElementById('kasirFormSub');
+  const badge = document.getElementById('kasirModeBadge');
+  const qtyLabel = document.getElementById('kasirQtyLabel');
+  const qtyUnit = document.getElementById('kasirQtyUnit');
+  const qtyInput = document.getElementById('kasirQtyInput');
+  const quickBtns = document.getElementById('quickQtyButtons');
+  const tierWrap = document.getElementById('kasirRetailTierWrap');
+  const karungWrap = document.getElementById('kasirKarungSelectWrap');
+
+  if (mode === 'liter') {
+    btnLiter.className = 'mode-card active-liter';
+    btnKarung.className = 'mode-card';
+    title.textContent = 'Transaksi Ecer (Per Tipe Harga)';
+    if (sub) sub.textContent = 'Pilih tipe harga per liter (hasil mix) & jumlah liter';
+    badge.textContent = 'Mode Liter';
+    badge.className = 'badge badge-amber';
+    if (tierWrap) tierWrap.classList.remove('hidden');
+    if (karungWrap) karungWrap.classList.add('hidden');
+    qtyLabel.textContent = 'Jumlah Liter (Bulat: 1L, 2L, 3L, 4L, ...)';
+    qtyUnit.textContent = 'Liter';
+    qtyInput.value = '1';
+    quickBtns.style.gridTemplateColumns = 'repeat(6, 1fr)';
+    quickBtns.innerHTML = [1, 2, 3, 4, 5, 10].map(v =>
+      `<button type="button" data-quick-qty="${v}" onclick="setQuickQty(${v})" class="btn btn-amber-soft btn-sm" style="padding:6px 4px;">${v}L</button>`
+    ).join('');
+  } else {
+    btnKarung.className = 'mode-card active-karung';
+    btnLiter.className = 'mode-card';
+    title.textContent = 'Transaksi Grosir (Per Jenis Karung)';
+    if (sub) sub.textContent = 'Pilih jenis beras karungan utuh & jumlah karung';
+    badge.textContent = 'Mode Karung';
+    badge.className = 'badge badge-brand';
+    if (tierWrap) tierWrap.classList.add('hidden');
+    if (karungWrap) karungWrap.classList.remove('hidden');
+    qtyLabel.textContent = 'Jumlah Karung (Bulat: 1, 2, 3, 4, ...)';
+    qtyUnit.textContent = 'Karung';
+    qtyInput.value = '1';
+    quickBtns.style.gridTemplateColumns = 'repeat(4, 1fr)';
+    quickBtns.innerHTML = [1, 2, 3, 5].map(v =>
+      `<button type="button" data-quick-qty="${v}" onclick="setQuickQty(${v})" class="btn btn-brand-soft btn-sm">${v} Krg</button>`
+    ).join('');
+  }
+  renderKasirRetailTiers();
+  updateKasirCalc();
+}
+
+function selectRetailTier(tierId) {
+  selectedRetailTierId = tierId;
+  renderKasirRetailTiers();
+  updateKasirCalc();
+}
+
+function renderKasirRetailTiers() {
+  const grid = document.getElementById('kasirRetailTierGrid');
+  if (!grid) return;
+  const tiers = state.retailTiers || [];
+  if (tiers.length === 0) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:span 2;">Belum ada tipe harga eceran. Tambahkan di tab Beli & Stok.</div>';
+    return;
+  }
+  if (!tiers.some(t => t.id === selectedRetailTierId)) {
+    selectedRetailTierId = tiers[0].id;
+  }
+  grid.innerHTML = tiers.map(t => {
+    const isSel = t.id === selectedRetailTierId;
+    const sellableL = Math.floor(Number(t.stockLiters) || 0);
+    const isLow = sellableL < 10;
+    const borderStyle = isSel
+      ? 'border:2px solid #d97706;background:#fffbeb;box-shadow:0 3px 10px rgba(217,119,6,0.16);'
+      : 'border:1.5px solid var(--border-strong);background:var(--surface);';
+    return `
+      <button type="button" onclick="selectRetailTier('${escapeHtml(t.id)}')" style="${borderStyle}border-radius:12px;padding:10px;text-align:left;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;gap:3px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+          <span style="font-size:16px;font-weight:800;color:#b45309;">${formatRp(t.pricePerLiter)}<span style="font-size:11px;font-weight:700;">/L</span></span>
+          <span class="badge ${isLow ? 'badge-danger' : 'badge-brand'}" style="font-size:10px;padding:2px 6px;">${sellableL} L</span>
+        </div>
+        <div style="font-size:12px;font-weight:800;color:var(--text);line-height:1.2;">${escapeHtml(t.name)}</div>
+        <div style="font-size:10.5px;color:var(--text-muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.mixNotes || 'Kotak Eceran')}</div>
+      </button>
+    `;
+  }).join('');
+}
+
+function jumpToOpenBagForSelectedTier() {
+  const tierId = selectedRetailTierId;
+  switchTab('stok');
+  const sel = document.getElementById('openBagTierSelect');
+  if (sel && tierId) {
+    sel.value = tierId;
+    updateOpenBagPreview();
+    renderOpenBagBoard();
+  }
+  const tier = (state.retailTiers || []).find(t => t.id === tierId);
+  if (tier) showToast(`Pilih karung yang mau dibuka ke ${tier.name}`);
+}
+
+function sanitizeKasirQtyInput(finalize = false) {
+  const input = document.getElementById('kasirQtyInput');
+  if (!input) return;
+  const digitsOnly = String(input.value || '').replace(/[^0-9]/g, '').replace(/^0+/, '');
+  if (digitsOnly === '') {
+    input.value = finalize ? '1' : '';
+    return;
+  }
+  input.value = digitsOnly;
+}
+
+function getKasirIntQty() {
+  const raw = String(document.getElementById('kasirQtyInput')?.value || '').replace(/[^0-9]/g, '');
+  const n = parseInt(raw, 10);
+  return Number.isInteger(n) && n >= 1 ? n : 0;
+}
+
+function stepKasirQty(delta) {
+  const input = document.getElementById('kasirQtyInput');
+  const cur = getKasirIntQty() || 1;
+  input.value = String(Math.max(1, cur + delta));
+  updateKasirCalc();
+}
+
+function setQuickQty(val) {
+  const input = document.getElementById('kasirQtyInput');
+  input.value = String(Math.max(1, parseInt(val, 10) || 1));
+  updateKasirCalc();
+}
+
+function highlightQuickQtyButtons(activeQty) {
+  const btns = document.querySelectorAll('#quickQtyButtons [data-quick-qty]');
+  btns.forEach(btn => {
+    const val = parseInt(btn.getAttribute('data-quick-qty'), 10);
+    const isActive = val === activeQty;
+    if (saleMode === 'liter') {
+      btn.className = isActive ? 'btn btn-amber btn-sm' : 'btn btn-amber-soft btn-sm';
+      btn.style.padding = '6px 4px';
+    } else {
+      btn.className = isActive ? 'btn btn-brand btn-sm' : 'btn btn-brand-soft btn-sm';
+      btn.style.padding = '';
+    }
+  });
+}
+
+function populateRiceSelects() {
+  const kSel = document.getElementById('kasirRiceSelect');
+  const bSel = document.getElementById('buyRiceSelect');
+  const oSel = document.getElementById('openBagRiceSelect');
+  const tSel = document.getElementById('openBagTierSelect');
+  const prevK = kSel ? kSel.value : '';
+  const prevB = bSel ? bSel.value : '';
+  const prevO = oSel ? oSel.value : '';
+  const prevT = tSel ? tSel.value : '';
+
+  const html = state.riceTypes.map(r =>
+    `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`
+  ).join('');
+
+  if (kSel) kSel.innerHTML = html || '<option value="">Belum ada jenis beras</option>';
+  if (bSel) bSel.innerHTML = (html || '') + '<option value="__NEW__">➕ Jenis Beras Baru (Ketik di kolom bawah)</option>';
+  if (oSel) oSel.innerHTML = html || '<option value="">Belum ada jenis beras</option>';
+
+  if (tSel) {
+    const tierHtml = (state.retailTiers || []).map(t =>
+      `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)} — ${formatRp(t.pricePerLiter)}/L (Kotak: ${formatNum(t.stockLiters)} L)</option>`
+    ).join('');
+    tSel.innerHTML = tierHtml || '<option value="">Belum ada kotak tipe harga</option>';
+    if (prevT && (state.retailTiers || []).some(t => t.id === prevT)) tSel.value = prevT;
+  }
+
+  if (kSel && prevK && state.riceTypes.some(r => r.id === prevK)) kSel.value = prevK;
+  if (bSel && (prevB === '__NEW__' || (prevB && state.riceTypes.some(r => r.id === prevB)))) bSel.value = prevB;
+  if (oSel && prevO && state.riceTypes.some(r => r.id === prevO)) oSel.value = prevO;
+}
+
+function updateKasirCalc() {
+  const qty = getKasirIntQty();
+  highlightQuickQtyButtons(qty);
+
+  const subEl = document.getElementById('kasirItemSubtotal');
+  const profEl = document.getElementById('kasirItemProfit');
+  const quickOpenBar = document.getElementById('kasirQuickOpenBagBar');
+  const quickOpenText = document.getElementById('kasirQuickOpenBagText');
+
+  if (saleMode === 'liter') {
+    const tier = (state.retailTiers || []).find(t => t.id === selectedRetailTierId) || (state.retailTiers || [])[0];
+    const tierInfo = document.getElementById('kasirTierStockInfo');
+    const lowTierBadge = document.getElementById('kasirLowTierBadge');
+
+    if (!tier) {
+      if (tierInfo) tierInfo.innerHTML = '<span>Kotak: -</span><span>Harga: -</span>';
+      if (lowTierBadge) lowTierBadge.classList.add('hidden');
+      if (quickOpenBar) quickOpenBar.classList.add('hidden');
+      subEl.textContent = 'Rp 0';
+      profEl.textContent = 'Rp 0';
+      return;
+    }
+
+    const sellableL = Math.floor(Number(tier.stockLiters) || 0);
+    const isLow = sellableL < 10;
+    if (lowTierBadge) lowTierBadge.classList.toggle('hidden', !isLow);
+
+    const subtotal = Math.round(qty * tier.pricePerLiter);
+    const profit = Math.round(qty * (tier.pricePerLiter - (tier.avgCostPerLiter || 0)));
+    if (tierInfo) {
+      tierInfo.innerHTML = `<span>Kotak Siap Jual: <b>${sellableL} L</b> • Modal Mix ≈ <b>${formatRp(tier.avgCostPerLiter)}/L</b></span><span style="color:var(--accent-dark);">Jual ${formatRp(tier.pricePerLiter)}/L</span>`;
+    }
+    subEl.textContent = formatRp(subtotal);
+    profEl.textContent = formatRp(profit);
+
+    const totalSealedBags = state.riceTypes.reduce((s, r) => s + (Number(r.stockBags) || 0), 0);
+    const isUrgent = qty > sellableL || sellableL < 10;
+    if (quickOpenBar) {
+      quickOpenBar.classList.toggle('hidden', totalSealedBags < 1);
+      if (totalSealedBags >= 1 && quickOpenText) {
+        if (isUrgent) {
+          quickOpenBar.style.background = 'var(--accent-soft)';
+          quickOpenBar.style.borderColor = '#f59e0b';
+          quickOpenText.style.color = '#92400e';
+          quickOpenText.textContent = `⚠️ Kotak ${tier.name} tinggal ${sellableL} L — buka/mix karung dari gudang?`;
+        } else {
+          quickOpenBar.style.background = 'var(--surface-alt)';
+          quickOpenBar.style.borderColor = 'var(--border-strong)';
+          quickOpenText.style.color = 'var(--text-soft)';
+          quickOpenText.textContent = `Perlu isi ulang/mix kotak ${formatRp(tier.pricePerLiter)}/L? (${formatNum(totalSealedBags)} Krg tersedia di gudang)`;
+        }
+      }
+    }
+  } else {
+    const id = document.getElementById('kasirRiceSelect').value;
+    const rice = state.riceTypes.find(r => r.id === id);
+    const stockInfo = document.getElementById('kasirStockInfo');
+    const lowBadge = document.getElementById('kasirLowStockBadge');
+
+    if (!rice) {
+      if (stockInfo) stockInfo.innerHTML = '<span>Stok: -</span><span>Harga: -</span>';
+      if (lowBadge) lowBadge.classList.add('hidden');
+      subEl.textContent = 'Rp 0';
+      profEl.textContent = 'Rp 0';
+      return;
+    }
+
+    const sealedBags = Math.floor(Number(rice.stockBags) || 0);
+    if (lowBadge) {
+      lowBadge.textContent = 'Karung Utuh Menipis';
+      lowBadge.classList.toggle('hidden', sealedBags > 1);
+    }
+
+    const kgBag = getKgPerBag(rice);
+    const subtotal = Math.round(qty * rice.sellPerBag);
+    const profit = Math.round(qty * (rice.sellPerBag - rice.costPerBag));
+    if (stockInfo) {
+      stockInfo.innerHTML = `<span>Karung Utuh: <b>${sealedBags} Krg</b> (${formatNum(kgBag)} kg) • Modal ${formatRp(rice.costPerBag)}</span><span style="color:var(--brand);">Jual ${formatRp(rice.sellPerBag)}/Krg</span>`;
+    }
+    subEl.textContent = formatRp(subtotal);
+    profEl.textContent = formatRp(profit);
+  }
+}
+
+function addToCart() {
+  const qty = getKasirIntQty();
+  if (!Number.isInteger(qty) || qty < 1) {
+    showToast('Satuan penjualan minimal 1 (1L, 2L, 3L, 4L, ... tidak boleh pecahan)!');
+    return;
+  }
+
+  if (saleMode === 'liter') {
+    const tier = (state.retailTiers || []).find(t => t.id === selectedRetailTierId) || (state.retailTiers || [])[0];
+    if (!tier) {
+      showToast('Pilih tipe harga beras eceran terlebih dahulu!');
+      return;
+    }
+    const available = Math.floor(Number(tier.stockLiters) || 0);
+    if (qty > available) {
+      showToast(`Catatan: kotak ${tier.name} tercatat ${available} L`);
+    }
+    const pricePerUnit = Math.round(tier.pricePerLiter || 0);
+    const costPerUnit = Math.round(tier.avgCostPerLiter || 0);
+    const subtotal = Math.round(qty * pricePerUnit);
+    const totalCost = Math.round(qty * costPerUnit);
+
+    cart.push({
+      cartId: Date.now() + Math.random(),
+      riceId: null,
+      tierId: tier.id,
+      riceName: tier.name,
+      mode: 'liter',
+      qty,
+      unit: 'Liter',
+      pricePerUnit,
+      costPerUnit,
+      subtotal,
+      totalCost,
+      profit: subtotal - totalCost
+    });
+    renderCart();
+    showToast(`+ ${tier.name} (${qty} L)`);
+  } else {
+    const id = document.getElementById('kasirRiceSelect').value;
+    const rice = state.riceTypes.find(r => r.id === id);
+    if (!rice) {
+      showToast('Pilih jenis beras karungan terlebih dahulu!');
+      return;
+    }
+    const available = Math.floor(Number(rice.stockBags) || 0);
+    if (qty > available) {
+      showToast(`Catatan: stok karung utuh ${rice.name} tercatat ${available} Krg`);
+    }
+    const pricePerUnit = Math.round(rice.sellPerBag || 0);
+    const costPerUnit = Math.round(rice.costPerBag || 0);
+    const subtotal = Math.round(qty * pricePerUnit);
+    const totalCost = Math.round(qty * costPerUnit);
+
+    cart.push({
+      cartId: Date.now() + Math.random(),
+      riceId: rice.id,
+      tierId: null,
+      riceName: rice.name,
+      mode: 'karung',
+      qty,
+      unit: 'Karung',
+      pricePerUnit,
+      costPerUnit,
+      subtotal,
+      totalCost,
+      profit: subtotal - totalCost
+    });
+    renderCart();
+    showToast(`+ ${rice.name} (${qty} Krg)`);
+  }
+
+  document.getElementById('kasirQtyInput').value = '1';
+  updateKasirCalc();
+}
+
+function removeFromCart(cartId) {
+  cart = cart.filter(i => i.cartId !== cartId);
+  renderCart();
+}
+
+function clearCart() {
+  cart = [];
+  document.getElementById('cashReceivedInput').value = '';
+  document.getElementById('customerNameInput').value = '';
+  renderCart();
+}
+
+function setPaymentMethod(method) {
+  paymentMethod = method;
+  document.getElementById('payOptTunai').classList.toggle('active', method === 'tunai');
+  document.getElementById('payOptTransfer').classList.toggle('active', method === 'transfer');
+  document.getElementById('cashPaymentBox').classList.toggle('hidden', method === 'transfer');
+}
+
+function renderCart() {
+  const list = document.getElementById('cartItemsList');
+  const badge = document.getElementById('cartCountBadge');
+  const btnClear = document.getElementById('btnClearCart');
+  const checkout = document.getElementById('cartCheckoutSection');
+
+  badge.textContent = cart.length;
+
+  if (cart.length === 0) {
+    list.innerHTML = '<div class="empty-state">Keranjang masih kosong. Silakan pilih beras dan tambahkan item.</div>';
+    btnClear.classList.add('hidden');
+    checkout.classList.add('hidden');
+    return;
+  }
+
+  btnClear.classList.remove('hidden');
+  checkout.classList.remove('hidden');
+
+  let total = 0;
+  let totalProfit = 0;
+
+  list.innerHTML = cart.map(item => {
+    total += item.subtotal;
+    totalProfit += item.profit;
+    const tag = item.mode === 'karung'
+      ? '<span class="badge badge-brand">KARUNG</span>'
+      : '<span class="badge badge-amber">ECER LITER</span>';
+    return `
+      <div class="item-row">
+        <div>
+          <div class="item-title">${escapeHtml(item.riceName)} ${tag}</div>
+          <div class="item-sub">${formatNum(item.qty)} ${item.unit} × ${formatRp(item.pricePerUnit)}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="text-align:right;">
+            <div style="font-weight:800;color:var(--brand);font-size:15px;">${formatRp(item.subtotal)}</div>
+            <div style="font-size:11px;font-weight:700;color:var(--accent);">Laba ${formatRp(item.profit)}</div>
+          </div>
+          <button type="button" onclick="removeFromCart(${item.cartId})" class="btn btn-danger-soft btn-xs">&times;</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('cartTotalDisplay').textContent = formatRp(total);
+  document.getElementById('cartProfitDisplay').textContent = formatRp(totalProfit);
+  updateChangeDisplay();
+}
+
+function getCartTotal() {
+  return cart.reduce((s, i) => s + i.subtotal, 0);
+}
+
+function setExactCash() {
+  document.getElementById('cashReceivedInput').value = Math.round(getCartTotal());
+  updateChangeDisplay();
+}
+
+function setCashPreset(val) {
+  document.getElementById('cashReceivedInput').value = val;
+  updateChangeDisplay();
+}
+
+function updateChangeDisplay() {
+  const total = getCartTotal();
+  const received = parseFloat(document.getElementById('cashReceivedInput').value) || 0;
+  const diff = received - total;
+  const el = document.getElementById('changeDisplay');
+  if (received === 0) {
+    el.textContent = 'Rp 0';
+    el.className = 'big-num';
+    el.style.color = 'var(--text-muted)';
+  } else if (diff < 0) {
+    el.textContent = 'Kurang ' + formatRp(Math.abs(diff));
+    el.className = 'big-num danger';
+    el.style.color = '';
+  } else {
+    el.textContent = formatRp(diff);
+    el.className = 'big-num amber';
+    el.style.color = '';
+  }
+}
+
+async function saveSaleTransaction() {
+  if (cart.length === 0) return;
+
+  const total = getCartTotal();
+  const receivedInput = parseFloat(document.getElementById('cashReceivedInput').value) || 0;
+  if (paymentMethod === 'tunai' && receivedInput > 0 && receivedInput < total) {
+    showToast('Uang diterima masih kurang dari total bayar!');
+    return;
+  }
+
+  const txDate = document.getElementById('kasirDateInput')?.value || activeDate || getLocalDateStr();
+  const payload = {
+    date: txDate,
+    timestamp: getLocalTimeStr(),
+    customerName: document.getElementById('customerNameInput').value.trim(),
+    paymentMethod,
+    received: paymentMethod === 'transfer' ? total : (receivedInput || total),
+    items: cart
+  };
+
+  let savedTx = null;
+
+  if (isServerOnline) {
+    try {
+      const res = await apiFetch('/api/sales', { method: 'POST', body: JSON.stringify(payload) });
+      savedTx = res.sale;
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menyimpan transaksi: ' + err.message);
+      return;
+    }
+  } else {
+    // Offline fallback
+    const totalCost = cart.reduce((s, i) => s + i.totalCost, 0);
+    const totalProfit = cart.reduce((s, i) => s + i.profit, 0);
+    cart.forEach(item => {
+      if (item.mode === 'karung') {
+        const rice = state.riceTypes.find(r => r.id === item.riceId);
+        if (rice) rice.stockBags = Math.max(0, round2((rice.stockBags || 0) - item.qty));
+      } else {
+        const tier = (state.retailTiers || []).find(t => t.id === (item.tierId || item.riceId));
+        if (tier) tier.stockLiters = Math.max(0, round2((tier.stockLiters || 0) - item.qty));
+      }
+    });
+    savedTx = {
+      id: 'TRX-' + Date.now(),
+      ...payload,
+      items: JSON.parse(JSON.stringify(cart)),
+      total,
+      totalCost,
+      totalProfit,
+      change: Math.max(0, payload.received - total)
+    };
+    state.sales.unshift(savedTx);
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  lastReceiptTx = savedTx;
+  lastReceiptText = buildReceiptText(savedTx, thermalSize);
+
+  clearCart();
+  setPaymentMethod('tunai');
+  updateKasirCalc();
+
+  // Jika printer thermal sudah terinstal / terhubung -> langsung print otomatis!
+  // Jika belum terinstal -> cukup disimpan transaksinya saja tanpa popup cetak.
+  if (btPrinterChar) {
+    try {
+      await sendTextToBluetoothPrinter(lastReceiptText);
+      showLastSavedTxBanner(savedTx, `🖨️ Langsung dicetak ke Printer Bluetooth (${thermalSize})`);
+      showToast(`🖨️ Transaksi disimpan & langsung dicetak (${thermalSize})!`);
+    } catch (err) {
+      showLastSavedTxBanner(savedTx, 'Transaksi tersimpan (cetak Bluetooth gagal — ketuk Struk untuk ulangi)');
+      showToast('✅ Transaksi tersimpan, namun cetak Bluetooth gagal: ' + err.message);
+    }
+  } else if (serverThermalPrinter && isServerOnline) {
+    try {
+      await apiFetch('/api/print-thermal', {
+        method: 'POST',
+        body: JSON.stringify({ text: lastReceiptText, printerName: serverThermalPrinter, size: thermalSize })
+      });
+      showLastSavedTxBanner(savedTx, `🖨️ Langsung dicetak ke ${serverThermalPrinter} (${thermalSize})`);
+      showToast(`🖨️ Transaksi disimpan & langsung dicetak ke ${serverThermalPrinter}!`);
+    } catch (err) {
+      showLastSavedTxBanner(savedTx, 'Transaksi tersimpan (cetak langsung gagal — ketuk Struk)');
+      showToast('✅ Transaksi tersimpan! Gagal cetak langsung: ' + err.message);
+    }
+  } else if (manualAutoPrint) {
+    showLastSavedTxBanner(savedTx, `🖨️ Cetak otomatis browser (${thermalSize})`);
+    showToast(`🖨️ Transaksi disimpan & mencetak struk (${thermalSize})...`);
+    printReceiptViaBrowserDialog();
+  } else {
+    showLastSavedTxBanner(savedTx, 'Printer thermal belum terinstal — transaksi tersimpan tanpa cetak');
+    showToast('✅ Transaksi tersimpan! (Printer thermal belum terinstal)');
+  }
+}
+
+function receiptCenter(text, width) {
+  const s = String(text || '').slice(0, width);
+  const pad = Math.max(0, Math.floor((width - s.length) / 2));
+  return ' '.repeat(pad) + s;
+}
+
+function receiptCenterWrap(text, width) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  const out = [];
+  let cur = '';
+  for (const w of words) {
+    if (!cur) {
+      cur = w;
+    } else if ((cur.length + 1 + w.length) <= width) {
+      cur += ' ' + w;
+    } else {
+      out.push(receiptCenter(cur, width));
+      cur = w;
+    }
+  }
+  if (cur) out.push(receiptCenter(cur, width));
+  return out;
+}
+
+function receiptLeftRight(left, right, width) {
+  const r = String(right || '');
+  const maxL = Math.max(1, width - r.length - 1);
+  const l = String(left || '').slice(0, maxL);
+  const spaces = Math.max(1, width - l.length - r.length);
+  return l + ' '.repeat(spaces) + r;
+}
+
+function receiptNumRp(num) {
+  return 'Rp' + Math.round(Number(num) || 0).toLocaleString('id-ID');
+}
+
+function setThermalSize(size) {
+  if (!THERMAL_PROFILES[size]) size = '58mm';
+  thermalSize = size;
+  try { localStorage.setItem('duta_beras_thermal_size', size); } catch (e) {}
+  renderPrinterStatusUI();
+  renderReceiptModalPreview();
+}
+
+function renderReceiptModalPreview() {
+  const prof = THERMAL_PROFILES[thermalSize] || THERMAL_PROFILES['58mm'];
+  ['58mm', '80mm', '110mm'].forEach(sz => {
+    const btn = document.getElementById('btnThermal' + sz.replace('mm', ''));
+    if (!btn) return;
+    btn.className = sz === prof.id ? 'btn btn-brand btn-xs' : 'btn btn-soft btn-xs';
+  });
+
+  const printBtn = document.getElementById('btnPrintThermalNow');
+  if (printBtn) printBtn.textContent = `🖨️ Cetak Printer Thermal (${prof.label})`;
+
+  if (!lastReceiptTx) return;
+  lastReceiptText = buildReceiptText(lastReceiptTx, prof.id);
+  const pre = document.getElementById('receiptPreviewText');
+  if (pre) {
+    pre.textContent = lastReceiptText;
+    pre.style.fontSize = prof.previewFont;
+    pre.style.width = prof.previewW;
+    pre.style.maxWidth = 'none';
+  }
+}
+
+function openReceiptModalWithTx(tx) {
+  lastReceiptTx = tx;
+  renderReceiptModalPreview();
+  document.getElementById('receiptModal').classList.remove('hidden');
+}
+
+function buildReceiptText(tx, size = thermalSize) {
+  const prof = THERMAL_PROFILES[size] || THERMAL_PROFILES['58mm'];
+  const W = prof.cols;
+  const eqLine = '='.repeat(W);
+  const dashLine = '-'.repeat(W);
+  const payLabel = (tx.paymentMethod || 'tunai') === 'transfer' ? 'TRANSFER/QRIS' : 'TUNAI';
+  const trxNo = String(tx.id || '').slice(-6);
+  const totalItems = (tx.items || []).length;
+
+  const addrLines = W >= 42
+    ? [receiptCenter('Pajagan Girang, Ciepteui. Kec. Kabandungan', W)]
+    : [receiptCenter('Pajagan Girang, Ciepteui.', W), receiptCenter('Kec. Kabandungan', W)];
+
+  const footerLines = W >= 56
+    ? [receiptCenter('Terimakasih sudah berbelanja di DUTA BERAS SRIKANDI', W)]
+    : [receiptCenter('Terimakasih sudah berbelanja di', W), receiptCenter('DUTA BERAS SRIKANDI', W)];
+
+  const lines = [
+    eqLine,
+    ...receiptCenterWrap('DUTA BERAS SRIKANDI', W),
+    ...addrLines,
+    eqLine
+  ];
+
+  if (W >= 56) {
+    lines.push(receiptLeftRight(`Tanggal : ${tx.date} ${tx.timestamp}`, `No. Nota : #${trxNo}`, W));
+    lines.push(receiptLeftRight(`Pembeli : ${tx.customerName || 'Umum'}`, `Bayar    : ${payLabel}`, W));
+    lines.push(dashLine);
+    lines.push(receiptLeftRight('NAMA BARANG                QTY x HARGA', 'SUBTOTAL', W));
+    lines.push(dashLine);
+    (tx.items || []).forEach(item => {
+      const tag = item.mode === 'karung' ? '[KRG]' : '[L]';
+      const namePart = `${item.riceName} ${tag}`.slice(0, 26).padEnd(26, ' ');
+      const qtyPart = `${formatNum(item.qty)} ${item.mode === 'karung' ? 'Krg' : 'L'} x ${receiptNumRp(item.pricePerUnit)}`;
+      lines.push(receiptLeftRight(`${namePart} ${qtyPart}`, receiptNumRp(item.subtotal), W));
+    });
+  } else {
+    lines.push(receiptLeftRight(`Tgl  : ${tx.date} ${tx.timestamp}`, `#${trxNo}`, W));
+    lines.push(receiptLeftRight(`Bayar: ${payLabel}`, tx.customerName ? tx.customerName.slice(0, 14) : '', W));
+    lines.push(dashLine);
+    (tx.items || []).forEach(item => {
+      const label = item.mode === 'karung' ? '[KARUNG]' : '[ECER]';
+      lines.push(`${item.riceName} ${label}`.slice(0, W));
+      const leftQty = `  ${formatNum(item.qty)} ${item.unit} x ${receiptNumRp(item.pricePerUnit)}`;
+      lines.push(receiptLeftRight(leftQty, receiptNumRp(item.subtotal), W));
+    });
+  }
+
+  lines.push(dashLine);
+  lines.push(receiptLeftRight(`TOTAL (${totalItems} item)`, formatRp(tx.total), W));
+  if ((tx.paymentMethod || 'tunai') === 'tunai') {
+    lines.push(receiptLeftRight('TUNAI / DITERIMA', formatRp(tx.received), W));
+    lines.push(receiptLeftRight('KEMBALIAN', formatRp(tx.change), W));
+  } else {
+    lines.push(receiptLeftRight('STATUS BAYAR', 'LUNAS (NON-TUNAI)', W));
+  }
+  lines.push(eqLine);
+  lines.push(...footerLines);
+  return lines.join('\n');
+}
+
+function openReceiptForTx(txId) {
+  const tx = state.sales.find(s => s.id === txId);
+  if (!tx) return;
+  openReceiptModalWithTx(tx);
+}
+
+function shareReceiptWA() {
+  window.open('https://wa.me/?text=' + encodeURIComponent(lastReceiptText), '_blank');
+}
+
+function copyReceiptText() {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(lastReceiptText).then(() => showToast(`Struk ${thermalSize} disalin!`));
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = lastReceiptText;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast(`Struk ${thermalSize} disalin!`);
+  }
+}
+
+async function printReceiptOnly() {
+  if (btPrinterChar) {
+    try {
+      await sendTextToBluetoothPrinter(lastReceiptText);
+      showToast(`🖨️ Dicetak ke Printer Bluetooth (${thermalSize})!`);
+      return;
+    } catch (err) {
+      showToast('Gagal cetak Bluetooth, beralih ke dialog cetak browser...');
+    }
+  }
+  if (serverThermalPrinter && isServerOnline) {
+    try {
+      await apiFetch('/api/print-thermal', {
+        method: 'POST',
+        body: JSON.stringify({ text: lastReceiptText, printerName: serverThermalPrinter, size: thermalSize })
+      });
+      showToast(`🖨️ Dicetak ke ${serverThermalPrinter} (${thermalSize})!`);
+      return;
+    } catch (err) {
+      showToast('Gagal cetak langsung, beralih ke dialog cetak browser...');
+    }
+  }
+  printReceiptViaBrowserDialog();
+}
+
+function printReceiptViaBrowserDialog() {
+  const prof = THERMAL_PROFILES[thermalSize] || THERMAL_PROFILES['58mm'];
+  const popupW = prof.id === '58mm' ? 300 : (prof.id === '80mm' ? 380 : 480);
+  const w = window.open('', '_blank', `width=${popupW},height=640`);
+  if (!w) {
+    window.print();
+    return;
+  }
+  w.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Struk ${prof.label} - DUTA BERAS SRIKANDI</title>
+  <style>
+    @page { size: ${prof.pageWidth} auto; margin: 0; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2mm 3mm;
+      width: ${prof.pageWidth};
+      background: #fff;
+      color: #000;
+      font-family: 'Courier New', Consolas, monospace;
+      font-size: ${prof.printFont};
+      line-height: 1.38;
+    }
+    pre {
+      margin: 0;
+      width: ${prof.printWidth};
+      font-family: inherit;
+      font-size: inherit;
+      line-height: inherit;
+      white-space: pre;
+    }
+  </style>
+</head>
+<body>
+  <pre>${escapeHtml(lastReceiptText)}</pre>
+  <script>
+    window.onload = function() {
+      window.focus();
+      window.print();
+    };
+  <\/script>
+</body>
+</html>`);
+  w.document.close();
+}
+
+function closeReceiptModal() {
+  document.getElementById('receiptModal').classList.add('hidden');
+}
+
+// =============================================================================
+// TAB 2: KAS KELUAR HARIAN & SALDO LACI
+// =============================================================================
+function renderExpenseCategories() {
+  const grid = document.getElementById('expenseCategoryGrid');
+  grid.innerHTML = EXPENSE_CATEGORIES.map(c => {
+    const activeClass = selectedExpenseCat === c.id ? (c.affectsProfit ? 'active' : 'active-nonop') : '';
+    const impactTag = c.affectsProfit ? 'Mengurangi Laba & Kas' : 'Hanya Kurangi Kas Laci';
+    return `
+      <button type="button" onclick="selectExpenseCategory('${c.id}')" class="cat-chip ${activeClass}">
+        <div class="cat-chip-title">${c.icon} ${c.label}</div>
+        <div class="cat-chip-tag">${impactTag}</div>
+      </button>
+    `;
+  }).join('');
+
+  const meta = getCategoryMeta(selectedExpenseCat);
+  const hint = document.getElementById('expenseImpactHint');
+  if (meta.affectsProfit) {
+    hint.style.color = 'var(--danger)';
+    hint.textContent = `ℹ️ ${meta.label} (${meta.desc}) — dihitung sebagai biaya operasional yang mengurangi Perkiraan Laba Bersih & Uang Laci.`;
+  } else {
+    hint.style.color = 'var(--info)';
+    hint.textContent = `ℹ️ ${meta.label} (${meta.desc}) — mengurangi estimasi Uang Laci tanpa mengurangi Laba Kotor (mencegah double-count HPP).`;
+  }
+}
+
+function selectExpenseCategory(id) {
+  selectedExpenseCat = id;
+  renderExpenseCategories();
+}
+
+function setCashOutPreset(val) {
+  document.getElementById('cashOutAmountInput').value = val;
+}
+
+function onKasDateChange() {
+  kasDate = document.getElementById('kasDateInput').value || getLocalDateStr();
+  renderKasView();
+}
+
+function setKasToday() {
+  kasDate = getLocalDateStr();
+  document.getElementById('kasDateInput').value = kasDate;
+  renderKasView();
+}
+
+function renderKasView() {
+  const dateInput = document.getElementById('kasDateInput');
+  if (dateInput) dateInput.value = kasDate;
+
+  renderExpenseCategories();
+
+  const recap = computeDailyRecap(kasDate);
+  document.getElementById('openingDateBadge').textContent = formatDateId(kasDate, false);
+  document.getElementById('openingCashInput').value = recap.openingCash || '';
+
+  document.getElementById('kasOpeningDisplay').textContent = formatRp(recap.openingCash);
+  document.getElementById('kasSalesCashDisplay').textContent = formatRp(recap.omzetCash);
+  document.getElementById('kasSalesNonCashNote').textContent = `Transfer/QRIS: ${formatRp(recap.omzetNonCash)}`;
+  document.getElementById('kasTotalOutDisplay').textContent = formatRp(recap.totalCashOut);
+  document.getElementById('kasOutSplitNote').textContent = `Biaya: ${formatRp(recap.operationalExpense)} | Stok/Setor: ${formatRp(recap.nonOperationalCashOut)}`;
+  document.getElementById('kasDrawerDisplay').textContent = formatRp(recap.estimatedDrawerCash);
+
+  // Update Perkiraan Laba Harian di Tab Kas Keluar
+  const kasBanner = document.getElementById('kasProfitBanner');
+  const kasMain = document.getElementById('kasEstProfitMain');
+  const kasEq = document.getElementById('kasEstProfitEq');
+  const kasNote = document.getElementById('kasEstProfitNote');
+  if (kasBanner) {
+    kasBanner.style.background = recap.estimatedNetProfit < 0
+      ? 'linear-gradient(135deg,#7f1d1d 0%,#b91c1c 100%)'
+      : 'linear-gradient(135deg,#064e3b 0%,#15803d 100%)';
+  }
+  if (kasMain) kasMain.textContent = formatRp(recap.estimatedNetProfit);
+  if (kasEq) {
+    kasEq.textContent = `Penjualan ${formatRp(recap.omzet)} − Modal ${formatRp(recap.totalCost)} − Pengeluaran Kas ${formatRp(recap.operationalExpense)}`;
+  }
+  if (kasNote) {
+    if (recap.nonOperationalCashOut > 0) {
+      const afterAllCashOut = recap.omzet - recap.totalCost - recap.totalCashOut;
+      kasNote.classList.remove('hidden');
+      kasNote.textContent = `Catatan: ada ${formatRp(recap.nonOperationalCashOut)} pengeluaran non-beban (Belanja Stok/Setor Owner) • Jika dikurangi semua kas keluar: ${formatRp(afterAllCashOut)}`;
+    } else {
+      kasNote.classList.add('hidden');
+      kasNote.textContent = '';
+    }
+  }
+
+  const list = state.cashOuts.filter(c => c.date === kasDate);
+  document.getElementById('kasListSub').textContent = `Pengeluaran kas tanggal ${formatDateId(kasDate)}`;
+  document.getElementById('kasListCount').textContent = `${list.length} catatan`;
+
+  const container = document.getElementById('kasOutListContainer');
+  if (list.length === 0) {
+    container.innerHTML = '<div class="empty-state">Belum ada uang keluar kas pada tanggal ini.</div>';
+    return;
+  }
+
+  container.innerHTML = list.map(c => {
+    const cat = getCategoryMeta(c.category);
+    const affects = typeof c.affectsProfit === 'boolean' ? c.affectsProfit : cat.affectsProfit;
+    const badge = affects
+      ? '<span class="badge badge-danger">Biaya Laba</span>'
+      : '<span class="badge badge-info">Non-Beban</span>';
+    return `
+      <div class="item-row">
+        <div>
+          <div class="item-title">${cat.icon} ${escapeHtml(c.note)} ${badge}</div>
+          <div class="item-sub">${c.timestamp || ''} • ${cat.label}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="font-weight:800;color:var(--danger);font-size:15px;">-${formatRp(c.amount)}</div>
+          <button type="button" onclick="deleteCashOut('${escapeHtml(c.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function saveOpeningCash() {
+  const amount = Math.max(0, Math.round(parseFloat(document.getElementById('openingCashInput').value) || 0));
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/opening-cash', {
+        method: 'POST',
+        body: JSON.stringify({ date: kasDate, amount })
+      });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menyimpan saldo awal: ' + err.message);
+      return;
+    }
+  } else {
+    state.dailyCashOpenings[kasDate] = amount;
+    saveLocalCache();
+    refreshAllViews();
+  }
+  showToast(`Saldo awal kas ${formatDateId(kasDate, false)} disimpan!`);
+}
+
+async function saveCashOut() {
+  const amount = Math.round(parseFloat(document.getElementById('cashOutAmountInput').value) || 0);
+  const note = document.getElementById('cashOutNoteInput').value.trim();
+  const meta = getCategoryMeta(selectedExpenseCat);
+
+  if (amount <= 0) {
+    showToast('Masukkan nominal uang keluar yang valid!');
+    return;
+  }
+  if (!note) {
+    showToast('Tulis keterangan pengeluaran (misal: plastik, bensin, kuli)!');
+    return;
+  }
+
+  const payload = {
+    date: kasDate,
+    timestamp: getLocalTimeStr(),
+    category: meta.id,
+    affectsProfit: meta.affectsProfit,
+    amount,
+    note
+  };
+
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/cashouts', { method: 'POST', body: JSON.stringify(payload) });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menyimpan uang keluar: ' + err.message);
+      return;
+    }
+  } else {
+    state.cashOuts.unshift({ id: 'KAS-' + Date.now(), ...payload });
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  document.getElementById('cashOutAmountInput').value = '';
+  document.getElementById('cashOutNoteInput').value = '';
+  showToast(`Uang keluar ${formatRp(amount)} tercatat!`);
+}
+
+async function deleteCashOut(id) {
+  if (!confirm('Hapus catatan uang keluar kas ini?')) return;
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/cashouts/' + encodeURIComponent(id), { method: 'DELETE' });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menghapus: ' + err.message);
+      return;
+    }
+  } else {
+    state.cashOuts = state.cashOuts.filter(c => c.id !== id);
+    saveLocalCache();
+    refreshAllViews();
+  }
+  showToast('Catatan uang keluar dihapus');
+}
+
+// =============================================================================
+// TAB 3: BELI SUPPLIER & STOK (KONVERSI OTOMATIS KG -> LITER)
+// =============================================================================
+function onBuyRiceChange() {
+  const id = document.getElementById('buyRiceSelect').value;
+  const newInput = document.getElementById('buyNewRiceNameInput');
+  const newBadge = document.getElementById('buyNewRiceBadge');
+  const newHint = document.getElementById('buyNewRiceHint');
+
+  if (id === '__NEW__') {
+    document.getElementById('buyKgPerBagInput').value = DEFAULT_KG_PER_BAG;
+    document.getElementById('buyLitersPerKgInput').value = DEFAULT_LITERS_PER_KG;
+    document.getElementById('buyConvInput').value = round2(DEFAULT_KG_PER_BAG * DEFAULT_LITERS_PER_KG);
+    document.getElementById('buyPriceBagInput').value = '';
+    document.getElementById('buyPriceKgInput').value = '';
+    document.getElementById('buySellBagInput').value = '';
+    if (newBadge) newBadge.classList.remove('hidden');
+    if (newHint) newHint.textContent = '✨ Ketik nama jenis beras baru dari supplier, lalu lengkapi jumlah karung & harganya.';
+    if (newInput) newInput.focus();
+    updateBuyCalc();
+    return;
+  }
+
+  // Jika user memilih beras yang sudah ada, kosongkan kolom jenis beras baru
+  if (newInput && newInput.value.trim() !== '') {
+    newInput.value = '';
+  }
+  if (newBadge) newBadge.classList.add('hidden');
+  if (newHint) newHint.textContent = 'Isi kolom ini bila supplier membawa nama/merek beras baru — otomatis tersimpan ke daftar stok & kasir.';
+
+  const rice = state.riceTypes.find(r => r.id === id);
+  if (!rice) return;
+  const kgBag = getKgPerBag(rice);
+  const ratio = getLitersPerKg(rice);
+  const litBag = round2(kgBag * ratio);
+  document.getElementById('buyKgPerBagInput').value = kgBag;
+  document.getElementById('buyLitersPerKgInput').value = ratio;
+  document.getElementById('buyConvInput').value = litBag;
+  document.getElementById('buyPriceBagInput').value = rice.costPerBag || '';
+  document.getElementById('buyPriceKgInput').value = rice.costPerBag && kgBag > 0 ? Math.round(rice.costPerBag / kgBag) : '';
+  document.getElementById('buySellBagInput').value = rice.sellPerBag || '';
+  updateBuyCalc();
+}
+
+function onBuyNewRiceNameInput() {
+  const newInput = document.getElementById('buyNewRiceNameInput');
+  const sel = document.getElementById('buyRiceSelect');
+  const badge = document.getElementById('buyNewRiceBadge');
+  const hint = document.getElementById('buyNewRiceHint');
+  const typed = (newInput?.value || '').trim();
+
+  if (typed) {
+    if (sel && sel.value !== '__NEW__') sel.value = '__NEW__';
+    const existing = state.riceTypes.find(r => (r.name || '').trim().toLowerCase() === typed.toLowerCase());
+    if (badge) {
+      badge.classList.remove('hidden');
+      badge.textContent = existing ? 'Sudah Ada' : 'Jenis Baru';
+    }
+    if (hint) {
+      hint.textContent = existing
+        ? `ℹ️ "${existing.name}" sudah ada di daftar — stok akan ditambahkan ke jenis tersebut.`
+        : `✨ "${typed}" akan otomatis ditambahkan sebagai jenis beras baru di daftar stok, buka karung & kasir.`;
+    }
+  } else {
+    if (badge) badge.classList.add('hidden');
+    if (hint) hint.textContent = 'Isi kolom ini bila supplier membawa nama/merek beras baru — otomatis tersimpan ke daftar stok & kasir.';
+  }
+}
+
+function setBuyKgPreset(kg) {
+  document.getElementById('buyKgPerBagInput').value = kg;
+  onBuyKgChange();
+}
+
+function onBuyKgChange() {
+  const kg = Math.max(0, parseFloat(document.getElementById('buyKgPerBagInput').value) || 0);
+  const ratio = Math.max(0.1, parseFloat(document.getElementById('buyLitersPerKgInput').value) || DEFAULT_LITERS_PER_KG);
+  const autoLiters = round2(kg * ratio);
+  document.getElementById('buyConvInput').value = autoLiters;
+
+  const priceBag = parseFloat(document.getElementById('buyPriceBagInput').value) || 0;
+  const priceKg = parseFloat(document.getElementById('buyPriceKgInput').value) || 0;
+  if (priceBag > 0 && kg > 0) {
+    document.getElementById('buyPriceKgInput').value = Math.round(priceBag / kg);
+  } else if (priceKg > 0 && kg > 0) {
+    document.getElementById('buyPriceBagInput').value = Math.round(priceKg * kg);
+  }
+  updateBuyCalc();
+}
+
+function onBuyManualLiterChange() {
+  const kg = parseFloat(document.getElementById('buyKgPerBagInput').value) || 0;
+  const conv = parseFloat(document.getElementById('buyConvInput').value) || 0;
+  if (kg > 0 && conv > 0) {
+    document.getElementById('buyLitersPerKgInput').value = round2(conv / kg);
+  }
+  updateBuyCalc();
+}
+
+function onBuyPriceBagChange() {
+  const kg = parseFloat(document.getElementById('buyKgPerBagInput').value) || 0;
+  const priceBag = parseFloat(document.getElementById('buyPriceBagInput').value) || 0;
+  document.getElementById('buyPriceKgInput').value = (kg > 0 && priceBag > 0) ? Math.round(priceBag / kg) : '';
+  updateBuyCalc();
+}
+
+function onBuyPriceKgChange() {
+  const kg = parseFloat(document.getElementById('buyKgPerBagInput').value) || 0;
+  const priceKg = parseFloat(document.getElementById('buyPriceKgInput').value) || 0;
+  document.getElementById('buyPriceBagInput').value = (kg > 0 && priceKg > 0) ? Math.round(priceKg * kg) : '';
+  updateBuyCalc();
+}
+
+function updateBuyCalc() {
+  const bags = parseFloat(document.getElementById('buyBagsInput').value) || 0;
+  const kgBag = parseFloat(document.getElementById('buyKgPerBagInput').value) || 0;
+  const ratio = parseFloat(document.getElementById('buyLitersPerKgInput').value) || DEFAULT_LITERS_PER_KG;
+  const conv = parseFloat(document.getElementById('buyConvInput').value) || round2(kgBag * ratio);
+  const priceBag = parseFloat(document.getElementById('buyPriceBagInput').value) || 0;
+  const sellBag = parseFloat(document.getElementById('buySellBagInput').value) || 0;
+
+  const badgeEl = document.getElementById('buyAutoLiterBadge');
+  if (badgeEl) badgeEl.textContent = `${formatNum(conv)} L/krg`;
+
+  const totalKg = round2(bags * kgBag);
+  const totalLiters = round2(bags * conv);
+  const totalConvFormulaEl = document.getElementById('buyTotalConvFormula');
+  const totalConvLitersEl = document.getElementById('buyTotalConvLiters');
+  if (totalConvFormulaEl) {
+    totalConvFormulaEl.textContent = `${formatNum(bags)} karung × ${formatNum(kgBag)} kg = ${formatNum(totalKg)} kg (× ${formatNum(ratio)})`;
+  }
+  if (totalConvLitersEl) {
+    totalConvLitersEl.textContent = `${formatNum(totalLiters)} Liter`;
+  }
+
+  const costPerLiter = conv > 0 ? priceBag / conv : 0;
+  const costPerKg = kgBag > 0 ? priceBag / kgBag : 0;
+  document.getElementById('calcCostPerLiter').textContent = formatRp(costPerLiter) + ' / L';
+  document.getElementById('calcCostFormula').textContent =
+    `${formatNum(kgBag)} kg × ${formatNum(ratio)} = ${formatNum(conv)} Liter  •  ${formatRp(priceBag)} ÷ ${formatNum(conv)} L`;
+  const kgInfoEl = document.getElementById('calcCostPerKgInfo');
+  if (kgInfoEl) kgInfoEl.textContent = `Perkiraan modal per kg: ${formatRp(costPerKg)}/kg (total ${formatNum(totalKg)} kg)`;
+  document.getElementById('calcTotalBuy').textContent =
+    `Total Belanja: ${formatRp(bags * priceBag)} (${formatNum(bags)} Krg = ${formatNum(totalKg)} kg = ${formatNum(totalLiters)} Liter)`;
+
+  const profitBag = sellBag - priceBag;
+  document.getElementById('calcProfitBag').textContent = `Laba: ${formatRp(profitBag)}/Krg`;
+}
+
+async function savePurchase() {
+  const riceId = document.getElementById('buyRiceSelect').value;
+  const newRiceName = (document.getElementById('buyNewRiceNameInput')?.value || '').trim();
+  let rice = newRiceName
+    ? state.riceTypes.find(r => (r.name || '').trim().toLowerCase() === newRiceName.toLowerCase())
+    : state.riceTypes.find(r => r.id === riceId);
+
+  if (!newRiceName && !rice) {
+    showToast('Pilih jenis beras atau ketik nama di kolom Jenis Beras Baru!');
+    return;
+  }
+
+  const bags = round2(parseFloat(document.getElementById('buyBagsInput').value) || 0);
+  const kgPerBag = round2(parseFloat(document.getElementById('buyKgPerBagInput').value) || DEFAULT_KG_PER_BAG);
+  const litersPerKg = round2(parseFloat(document.getElementById('buyLitersPerKgInput').value) || DEFAULT_LITERS_PER_KG);
+  const conv = round2(parseFloat(document.getElementById('buyConvInput').value) || (kgPerBag * litersPerKg));
+  const pricePerBag = Math.round(parseFloat(document.getElementById('buyPriceBagInput').value) || 0);
+  const sellPerBag = Math.round(parseFloat(document.getElementById('buySellBagInput').value) || 0);
+  const supplierName = document.getElementById('buySupplierInput').value.trim();
+  const paidFromCash = document.getElementById('buyPaidFromCash').checked;
+
+  if (bags <= 0 || kgPerBag <= 0 || conv <= 0 || pricePerBag <= 0) {
+    showToast('Lengkapi jumlah karung, berat kg & harga beli!');
+    return;
+  }
+
+  const buyDate = document.getElementById('buyDateInput')?.value || activeDate || getLocalDateStr();
+  const payload = {
+    riceId: newRiceName ? '' : riceId,
+    newRiceName,
+    supplierName,
+    bags,
+    kgPerBag,
+    litersPerKg,
+    litersPerBag: conv,
+    pricePerBag,
+    sellPerBag,
+    paidFromCash,
+    date: buyDate,
+    timestamp: getLocalTimeStr()
+  };
+
+  let savedName = newRiceName || (rice ? rice.name : 'Beras');
+  let savedRiceId = rice ? rice.id : '';
+  let wasCreated = false;
+
+  if (isServerOnline) {
+    try {
+      const res = await apiFetch('/api/purchases', { method: 'POST', body: JSON.stringify(payload) });
+      savedName = res.rice?.name || savedName;
+      savedRiceId = res.rice?.id || savedRiceId;
+      wasCreated = Boolean(res.createdNewRice);
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menyimpan pembelian: ' + err.message);
+      return;
+    }
+  } else {
+    if (!rice && newRiceName) {
+      rice = {
+        id: 'r' + Date.now(),
+        name: newRiceName,
+        kgPerBag,
+        litersPerKg,
+        litersPerBag: conv,
+        costPerBag: pricePerBag,
+        sellPerBag,
+        stockBags: 0
+      };
+      state.riceTypes.push(rice);
+      wasCreated = true;
+    }
+    savedName = rice.name;
+    savedRiceId = rice.id;
+
+    const addedLiters = round2(bags * conv);
+    const totalBuy = Math.round(bags * pricePerBag);
+    rice.kgPerBag = kgPerBag;
+    rice.litersPerKg = litersPerKg;
+    rice.litersPerBag = conv;
+    rice.costPerBag = pricePerBag;
+    if (sellPerBag > 0) rice.sellPerBag = sellPerBag;
+    // Pembelian supplier menambah stok karung utuh di gudang
+    rice.stockBags = round2((rice.stockBags || 0) + bags);
+
+    const purchaseId = 'BLI-' + Date.now();
+    let linkedCashOutId = null;
+    if (paidFromCash) {
+      linkedCashOutId = 'KAS-' + (Date.now() + 1);
+      state.cashOuts.unshift({
+        id: linkedCashOutId,
+        date: payload.date,
+        timestamp: payload.timestamp,
+        category: 'belanja_stok',
+        affectsProfit: false,
+        amount: totalBuy,
+        note: `Belanja supplier: ${rice.name} (${bags} karung × ${kgPerBag} kg @ ${pricePerBag.toLocaleString('id-ID')})`,
+        linkedPurchaseId: purchaseId
+      });
+    }
+    state.purchases.unshift({
+      id: purchaseId,
+      ...payload,
+      riceId: rice.id,
+      riceName: rice.name,
+      addedLiters,
+      costPerLiter: Math.round(pricePerBag / conv),
+      totalBuy,
+      linkedCashOutId
+    });
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  const newInput = document.getElementById('buyNewRiceNameInput');
+  if (newInput) newInput.value = '';
+  if (savedRiceId) {
+    const bSel = document.getElementById('buyRiceSelect');
+    if (bSel && state.riceTypes.some(r => r.id === savedRiceId)) {
+      bSel.value = savedRiceId;
+      onBuyRiceChange();
+    }
+  }
+  document.getElementById('buyBagsInput').value = 1;
+  document.getElementById('buyPaidFromCash').checked = false;
+  showToast(wasCreated
+    ? `✨ Jenis beras baru "${savedName}" ditambahkan (+${formatNum(bags)} karung)!`
+    : `Stok karung utuh ${savedName} bertambah +${formatNum(bags)} karung!`);
+}
+
+// =============================================================================
+// FITUR BUKA KARUNG & MIX KE KOTAK TIPE HARGA ECERAN
+// =============================================================================
+function renderOpenBagBoard() {
+  const grid = document.getElementById('openBagAllRiceGrid');
+  const countBadge = document.getElementById('openBagTotalTypesBadge');
+  const tierStatus = document.getElementById('openBagTierStatus');
+  if (!grid) return;
+
+  const query = (document.getElementById('openBagSearchInput')?.value || '').trim().toLowerCase();
+  const allRice = state.riceTypes || [];
+  if (countBadge) countBadge.textContent = `${allRice.length} Jenis Karung`;
+
+  const selectedTierId = document.getElementById('openBagTierSelect')?.value || '';
+  const tier = (state.retailTiers || []).find(t => t.id === selectedTierId) || (state.retailTiers || [])[0];
+  if (tierStatus && tier) {
+    tierStatus.textContent = `Isi saat ini: ${formatNum(tier.stockLiters)} L • Modal Mix: ${formatRp(tier.avgCostPerLiter)}/L • ${tier.mixNotes || 'Siap diisi/mix'}`;
+  }
+
+  const filtered = query
+    ? allRice.filter(r => (r.name || '').toLowerCase().includes(query))
+    : allRice;
+
+  if (filtered.length === 0) {
+    grid.innerHTML = '<div class="empty-state" style="padding:14px;">Tidak ada jenis beras yang cocok.</div>';
+    return;
+  }
+
+  const selectedId = document.getElementById('openBagRiceSelect')?.value || '';
+  const targetLabel = tier ? formatRp(tier.pricePerLiter) + '/L' : 'Kotak';
+  grid.innerHTML = filtered.map(r => {
+    const kgBag = getKgPerBag(r);
+    const litBag = getLitersPerBag(r);
+    const costL = getCostPerLiter(r);
+    const bags = Number(r.stockBags) || 0;
+    const canOpen = bags >= 1 && Boolean(tier);
+    const isSelected = r.id === selectedId;
+    const borderStyle = isSelected
+      ? 'border:2px solid #d97706;background:#fffbeb;'
+      : 'border:1px solid var(--border);background:var(--surface);';
+
+    return `
+      <div class="item-row" style="${borderStyle}cursor:pointer;padding:9px 11px;" onclick="selectOpenBagRice('${escapeHtml(r.id)}')">
+        <div style="min-width:0;flex:1;">
+          <div class="item-title" style="font-size:13.5px;">
+            ${escapeHtml(r.name)}
+            ${bags === 0 ? '<span class="badge badge-slate">Karung Habis</span>' : ''}
+            ${bags === 1 ? '<span class="badge badge-danger">Sisa 1 Krg</span>' : ''}
+          </div>
+          <div class="item-sub" style="font-size:11.5px;">
+            Gudang: <b style="color:var(--brand-dark);">${formatNum(bags)} Krg</b> • 1 Krg (${formatNum(kgBag)}kg) = <b>+${formatNum(litBag)} L</b> • Modal ${formatRp(costL)}/L
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="event.stopPropagation(); performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung ke ${escapeHtml(targetLabel)}')"
+          ${canOpen ? '' : 'disabled style="opacity:0.4;"'}
+          class="btn btn-amber-soft btn-xs"
+          style="flex-shrink:0;"
+        >✂️ Buka 1 Krg</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function selectOpenBagRice(riceId) {
+  const sel = document.getElementById('openBagRiceSelect');
+  if (!sel) return;
+  sel.value = riceId;
+  renderOpenBagBoard();
+  updateOpenBagPreview();
+}
+
+function setOpenBagQty(val) {
+  document.getElementById('openBagQtyInput').value = val;
+  updateOpenBagPreview();
+}
+
+function updateOpenBagPreview() {
+  const sel = document.getElementById('openBagRiceSelect');
+  const tierSel = document.getElementById('openBagTierSelect');
+  if (!sel) return;
+  const rice = state.riceTypes.find(r => r.id === sel.value);
+  const tier = (state.retailTiers || []).find(t => t.id === (tierSel?.value || '')) || (state.retailTiers || [])[0];
+  const qty = round2(parseFloat(document.getElementById('openBagQtyInput').value) || 0);
+
+  const bagsEl = document.getElementById('openBagPreviewBags');
+  const bagsDeltaEl = document.getElementById('openBagPreviewBagsDelta');
+  const litEl = document.getElementById('openBagPreviewLiters');
+  const litDeltaEl = document.getElementById('openBagPreviewLitersDelta');
+  const btn = document.getElementById('btnExecuteOpenBag');
+
+  if (!rice || !tier) {
+    bagsEl.textContent = '-';
+    bagsDeltaEl.textContent = '-';
+    litEl.textContent = '-';
+    litDeltaEl.textContent = '-';
+    return;
+  }
+
+  const curBags = Number(rice.stockBags) || 0;
+  const curLiters = Number(tier.stockLiters) || 0;
+  const litPerBag = getLitersPerBag(rice);
+  const addedLiters = round2(Math.max(0, qty) * litPerBag);
+  const nextBags = round2(curBags - Math.max(0, qty));
+  const nextLiters = round2(curLiters + addedLiters);
+
+  // Hitung perkiraan modal rata-rata mix baru
+  const prevVal = curLiters * (Number(tier.avgCostPerLiter) || 0);
+  const addedVal = Math.max(0, qty) * (Number(rice.costPerBag) || 0);
+  const nextAvgCost = nextLiters > 0 ? Math.round((prevVal + addedVal) / nextLiters) : Math.round(getCostPerLiter(rice));
+
+  const insufficient = qty <= 0 || curBags < qty;
+
+  bagsEl.textContent = `${formatNum(curBags)} → ${formatNum(Math.max(0, nextBags))} Krg`;
+  bagsEl.style.color = insufficient ? 'var(--danger)' : 'var(--text)';
+  bagsDeltaEl.textContent = curBags < qty
+    ? `⚠️ Stok karung utuh kurang (tersedia ${formatNum(curBags)} krg)`
+    : `${rice.name} (-${formatNum(qty)} krg)`;
+  bagsDeltaEl.style.color = curBags < qty ? 'var(--danger)' : 'var(--text-muted)';
+
+  litEl.textContent = `${formatNum(curLiters)} → ${formatNum(nextLiters)} L`;
+  litDeltaEl.textContent = `+${formatNum(addedLiters)} L ke ${formatRp(tier.pricePerLiter)}/L • Modal Mix: ${formatRp(nextAvgCost)}/L`;
+
+  if (btn) {
+    btn.disabled = insufficient;
+    btn.style.opacity = insufficient ? '0.55' : '1';
+  }
+}
+
+async function executeOpenBag() {
+  const riceId = document.getElementById('openBagRiceSelect').value;
+  const tierId = document.getElementById('openBagTierSelect')?.value || '';
+  const qty = round2(parseFloat(document.getElementById('openBagQtyInput').value) || 0);
+  const note = document.getElementById('openBagNoteInput').value.trim();
+  const ok = await performOpenBag(riceId, qty, note, tierId);
+  if (ok) {
+    document.getElementById('openBagQtyInput').value = 1;
+    document.getElementById('openBagNoteInput').value = '';
+    updateOpenBagPreview();
+  }
+}
+
+async function performOpenBag(riceId, bags, note = '', explicitTierId = '') {
+  const rice = state.riceTypes.find(r => r.id === riceId);
+  if (!rice) {
+    showToast('Pilih jenis beras karungan terlebih dahulu!');
+    return false;
+  }
+  const tierId = explicitTierId || document.getElementById('openBagTierSelect')?.value || (state.retailTiers[0]?.id || '');
+  const tier = (state.retailTiers || []).find(t => t.id === tierId);
+  if (!tier) {
+    showToast('Pilih kotak tipe harga eceran tujuan terlebih dahulu!');
+    return false;
+  }
+  const qty = round2(Number(bags) || 0);
+  if (qty <= 0) {
+    showToast('Jumlah karung yang dibuka harus lebih dari 0!');
+    return false;
+  }
+  if ((rice.stockBags || 0) < qty) {
+    showToast(`Stok karung utuh ${rice.name} tidak cukup (tersedia ${formatNum(rice.stockBags)} krg)!`);
+    return false;
+  }
+
+  const litPerBag = getLitersPerBag(rice);
+  const addedLiters = round2(qty * litPerBag);
+  const openDate = document.getElementById('openBagDateInput')?.value || activeDate || getLocalDateStr();
+  const payload = {
+    riceId,
+    tierId: tier.id,
+    bags: qty,
+    litersPerBag: litPerBag,
+    note,
+    date: openDate,
+    timestamp: getLocalTimeStr()
+  };
+
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/open-bag', { method: 'POST', body: JSON.stringify(payload) });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal buka karung: ' + err.message);
+      return false;
+    }
+  } else {
+    const addedValue = Math.round(qty * (Number(rice.costPerBag) || 0));
+    const prevLiters = Number(tier.stockLiters) || 0;
+    const prevAvgCost = Number(tier.avgCostPerLiter) || 0;
+    const prevVal = prevLiters * prevAvgCost;
+
+    rice.stockBags = Math.max(0, round2((rice.stockBags || 0) - qty));
+    tier.stockLiters = round2(prevLiters + addedLiters);
+    tier.avgCostPerLiter = tier.stockLiters > 0 ? Math.round((prevVal + addedValue) / tier.stockLiters) : Math.round(getCostPerLiter(rice));
+
+    const names = (tier.mixNotes || '').replace(/^Mix:\s*/i, '').split('+').map(s => s.trim()).filter(Boolean);
+    if (!names.some(n => n.toLowerCase() === rice.name.toLowerCase())) names.push(rice.name);
+    const recent = names.slice(-3);
+    tier.mixNotes = recent.length > 1 ? `Mix: ${recent.join(' + ')}` : (recent[0] || rice.name);
+
+    if (!Array.isArray(state.bagOpens)) state.bagOpens = [];
+    state.bagOpens.unshift({
+      id: 'BKA-' + Date.now(),
+      ...payload,
+      riceName: rice.name,
+      tierName: tier.name,
+      tierPricePerLiter: tier.pricePerLiter,
+      kgPerBag: getKgPerBag(rice),
+      addedLiters,
+      addedValue,
+      prevAvgCost,
+      newAvgCost: tier.avgCostPerLiter,
+      stockBagsAfter: rice.stockBags,
+      stockLitersAfter: tier.stockLiters
+    });
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  showToast(`✂️ ${formatNum(qty)} krg ${rice.name} (+${formatNum(addedLiters)} L) dituang ke ${tier.name}!`);
+  return true;
+}
+
+async function deleteBagOpen(id) {
+  if (!confirm('Batalkan buka karung ini? Stok karung utuh akan dikembalikan & isi kotak eceran dikurangi.')) return;
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/open-bag/' + encodeURIComponent(id), { method: 'DELETE' });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal membatalkan buka karung: ' + err.message);
+      return;
+    }
+  } else {
+    const entry = (state.bagOpens || []).find(b => b.id === id);
+    if (entry) {
+      const rice = state.riceTypes.find(r => r.id === entry.riceId || r.name === entry.riceName);
+      if (rice) rice.stockBags = round2((rice.stockBags || 0) + (Number(entry.bags) || 0));
+      const tier = (state.retailTiers || []).find(t => t.id === entry.tierId || t.name === entry.tierName);
+      if (tier) {
+        const curL = Number(tier.stockLiters) || 0;
+        const curV = curL * (Number(tier.avgCostPerLiter) || 0);
+        const remL = Math.max(0, round2(curL - (Number(entry.addedLiters) || 0)));
+        const remV = Math.max(0, curV - (Number(entry.addedValue) || 0));
+        tier.stockLiters = remL;
+        if (remL > 0 && remV > 0) tier.avgCostPerLiter = Math.round(remV / remL);
+        else if (entry.prevAvgCost > 0) tier.avgCostPerLiter = entry.prevAvgCost;
+      }
+    }
+    state.bagOpens = (state.bagOpens || []).filter(b => b.id !== id);
+    saveLocalCache();
+    refreshAllViews();
+  }
+  showToast('Riwayat buka karung dibatalkan & stok dikembalikan');
+}
+
+// =============================================================================
+// DAFTAR KOTAK TIPE HARGA ECERAN & MODAL CRUD
+// =============================================================================
+function renderRetailTierList() {
+  const container = document.getElementById('retailTierListContainer');
+  if (!container) return;
+
+  const snap = buildStockSnapshot(state.riceTypes, state.retailTiers);
+  const elBags = document.getElementById('stokSumBags');
+  const elBagsVal = document.getElementById('stokSumBagsVal');
+  const elLiters = document.getElementById('stokSumLiters');
+  const elRetailVal = document.getElementById('stokSumRetailVal');
+  const elTotalVal = document.getElementById('stokSumTotalVal');
+  if (elBags) elBags.textContent = `${formatNum(snap.totalBags)} Karung`;
+  if (elBagsVal) elBagsVal.textContent = `Nilai Beli: ${formatRp(snap.totalBagsValue)}`;
+  if (elLiters) elLiters.textContent = `${formatNum(snap.totalLiters)} Liter`;
+  if (elRetailVal) elRetailVal.textContent = `Nilai Jual: ${formatRp(snap.totalRetailValue)}`;
+  if (elTotalVal) elTotalVal.textContent = formatRp(snap.totalStockValue);
+
+  const tiers = state.retailTiers || [];
+  if (tiers.length === 0) {
+    container.innerHTML = '<div class="empty-state">Belum ada tipe harga eceran. Klik "+ Tipe Harga" untuk menambah.</div>';
+    return;
+  }
+
+  container.innerHTML = tiers.map(t => {
+    const val = Math.round((Number(t.stockLiters) || 0) * (Number(t.pricePerLiter) || 0));
+    const profitL = (Number(t.pricePerLiter) || 0) - (Number(t.avgCostPerLiter) || 0);
+    const isLow = (Number(t.stockLiters) || 0) < 10;
+    return `
+      <div class="rice-card ${isLow ? 'low-stock' : ''}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              ${escapeHtml(t.name)}
+              ${isLow ? '<span class="badge badge-danger">Kotak Tipis</span>' : ''}
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);font-weight:600;">${escapeHtml(t.mixNotes || 'Belum ada catatan mix')}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" onclick="openTierModal('${escapeHtml(t.id)}')" class="btn btn-soft btn-xs">Edit</button>
+            <button type="button" onclick="deleteRetailTier('${escapeHtml(t.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
+          </div>
+        </div>
+        <div class="rice-metrics">
+          <div class="rice-metric amber">
+            <div class="meta-label" style="color:#92400e;">Harga Jual / Liter</div>
+            <div style="font-weight:800;color:var(--accent-dark);font-size:15px;">${formatRp(t.pricePerLiter)}/L</div>
+            <div style="font-size:11px;font-weight:700;color:#92400e;">Laba: +${formatRp(profitL)}/L</div>
+          </div>
+          <div class="rice-metric" style="background:#fffbeb;border-color:#fde68a;">
+            <div class="meta-label" style="color:#92400e;">Stok Kotak Eceran</div>
+            <div style="font-weight:800;color:#b45309;font-size:15px;">${formatNum(t.stockLiters)} Liter</div>
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted);">Modal Mix: ${formatRp(t.avgCostPerLiter)}/L</div>
+          </div>
+        </div>
+        <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:#92400e;background:var(--accent-soft);padding:6px 10px;border-radius:8px;border:1px solid #fde68a;">
+          <span>Perkiraan Nilai Stok Kotak (Harga Jual)</span>
+          <span>${formatRp(val)}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function updateTierModalPreview() {
+  const price = parseFloat(document.getElementById('mTierPrice')?.value) || 0;
+  const cost = parseFloat(document.getElementById('mTierCost')?.value) || 0;
+  const liters = parseFloat(document.getElementById('mTierStockLiters')?.value) || 0;
+  const pEl = document.getElementById('mTierProfitPreview');
+  const vEl = document.getElementById('mTierStockValPreview');
+  if (pEl) pEl.textContent = `${formatRp(price - cost)}/L`;
+  if (vEl) vEl.textContent = formatRp(liters * price);
+}
+
+function openTierModal(id = null) {
+  document.getElementById('editTierId').value = id || '';
+  if (id) {
+    const t = (state.retailTiers || []).find(x => x.id === id);
+    if (!t) return;
+    document.getElementById('tierModalTitle').textContent = 'Edit Tipe Harga Eceran';
+    document.getElementById('mTierName').value = t.name;
+    document.getElementById('mTierPrice').value = t.pricePerLiter;
+    document.getElementById('mTierCost').value = t.avgCostPerLiter;
+    document.getElementById('mTierStockLiters').value = t.stockLiters;
+    document.getElementById('mTierMixNotes').value = t.mixNotes || '';
+  } else {
+    document.getElementById('tierModalTitle').textContent = 'Tambah Tipe Harga Eceran';
+    document.getElementById('mTierName').value = '';
+    document.getElementById('mTierPrice').value = '';
+    document.getElementById('mTierCost').value = '';
+    document.getElementById('mTierStockLiters').value = 0;
+    document.getElementById('mTierMixNotes').value = '';
+  }
+  updateTierModalPreview();
+  document.getElementById('tierModal').classList.remove('hidden');
+}
+
+function closeTierModal() {
+  document.getElementById('tierModal').classList.add('hidden');
+}
+
+async function saveRetailTier() {
+  const id = document.getElementById('editTierId').value;
+  const pricePerLiter = Math.max(0, Math.round(parseFloat(document.getElementById('mTierPrice').value) || 0));
+  const avgCostPerLiter = Math.max(0, Math.round(parseFloat(document.getElementById('mTierCost').value) || 0));
+  const stockLiters = Math.max(0, round2(parseFloat(document.getElementById('mTierStockLiters').value) || 0));
+  const mixNotes = document.getElementById('mTierMixNotes').value.trim();
+  const rawName = document.getElementById('mTierName').value.trim();
+  const name = rawName || (pricePerLiter > 0 ? `Eceran Rp ${pricePerLiter.toLocaleString('id-ID')}` : '');
+
+  if (pricePerLiter <= 0) {
+    showToast('Harga jual per liter wajib lebih dari 0!');
+    return;
+  }
+
+  const payload = { name, pricePerLiter, avgCostPerLiter, stockLiters, mixNotes };
+
+  if (isServerOnline) {
+    try {
+      if (id) {
+        await apiFetch('/api/retail-tiers/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(payload) });
+      } else {
+        await apiFetch('/api/retail-tiers', { method: 'POST', body: JSON.stringify(payload) });
+      }
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menyimpan tipe harga: ' + err.message);
+      return;
+    }
+  } else {
+    if (id) {
+      const t = (state.retailTiers || []).find(x => x.id === id);
+      if (t) Object.assign(t, payload);
+    } else {
+      state.retailTiers.push({ id: 't' + Date.now(), ...payload });
+    }
+    state.retailTiers.sort((a, b) => a.pricePerLiter - b.pricePerLiter);
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  closeTierModal();
+  showToast('Tipe harga beras eceran disimpan!');
+}
+
+async function deleteRetailTier(id) {
+  if ((state.retailTiers || []).length <= 1) {
+    showToast('Minimal harus ada 1 tipe harga eceran!');
+    return;
+  }
+  if (!confirm('Hapus tipe harga beras eceran ini?')) return;
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/retail-tiers/' + encodeURIComponent(id), { method: 'DELETE' });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menghapus tipe harga: ' + err.message);
+      return;
+    }
+  } else {
+    state.retailTiers = (state.retailTiers || []).filter(t => t.id !== id);
+    saveLocalCache();
+    refreshAllViews();
+  }
+  showToast('Tipe harga eceran dihapus');
+}
+
+function renderRiceList() {
+  const container = document.getElementById('riceListContainer');
+  const valSub = document.getElementById('stockValuationSub');
+  const snap = buildStockSnapshot(state.riceTypes, state.retailTiers);
+
+  if (valSub) {
+    valSub.textContent = `Total ${formatNum(snap.totalBags)} Karung Utuh • Nilai Beli: ${formatRp(snap.totalBagsValue)}`;
+  }
+
+  if (state.riceTypes.length === 0) {
+    container.innerHTML = '<div class="empty-state">Belum ada jenis beras karungan. Klik "+ Jenis Baru" untuk menambahkan.</div>';
+    return;
+  }
+
+  container.innerHTML = state.riceTypes.map(r => {
+    const kgBag = getKgPerBag(r);
+    const litBag = getLitersPerBag(r);
+    const costL = getCostPerLiter(r);
+    const costKg = getCostPerKg(r);
+    const bagsVal = Math.round((Number(r.stockBags) || 0) * (Number(r.costPerBag) || 0));
+    const isLowBag = (r.stockBags || 0) <= 1;
+    const canOpen = (r.stockBags || 0) >= 1;
+    return `
+      <div class="rice-card ${isLowBag ? 'low-stock' : ''}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              ${escapeHtml(r.name)}
+              ${isLowBag ? '<span class="badge badge-danger">Karung Utuh Tipis</span>' : ''}
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);font-weight:600;">1 Karung (${formatNum(kgBag)} kg) → <b>${formatNum(litBag)} Liter</b> • Modal ≈ <b>${formatRp(costL)}/L</b> (${formatRp(costKg)}/kg)</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" onclick="performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung dari daftar stok')" ${canOpen ? '' : 'disabled style="opacity:0.45;"'} class="btn btn-amber-soft btn-xs">✂️ Buka 1 Krg</button>
+            <button type="button" onclick="openRiceModal('${escapeHtml(r.id)}')" class="btn btn-soft btn-xs">Edit</button>
+            <button type="button" onclick="deleteRiceType('${escapeHtml(r.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
+          </div>
+        </div>
+        <div class="rice-metrics">
+          <div class="rice-metric">
+            <div class="meta-label">Stok Karung Utuh</div>
+            <div style="font-weight:800;color:var(--brand-dark);font-size:15px;">${formatNum(r.stockBags)} Karung</div>
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted);">Nilai Beli: ${formatRp(bagsVal)}</div>
+          </div>
+          <div class="rice-metric brand">
+            <div class="meta-label" style="color:var(--brand-dark);">Jual Grosir / Karung</div>
+            <div style="font-weight:800;color:var(--brand);font-size:15px;">${formatRp(r.sellPerBag)}</div>
+            <div style="font-size:11px;font-weight:700;color:var(--brand-dark);">Beli ${formatRp(r.costPerBag)} • Laba +${formatRp(r.sellPerBag - r.costPerBag)}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function setModalKgPreset(kg) {
+  document.getElementById('mRiceKg').value = kg;
+  onModalKgOrRatioChange();
+}
+
+function onModalKgOrRatioChange() {
+  const kg = Math.max(0, parseFloat(document.getElementById('mRiceKg').value) || 0);
+  const ratio = Math.max(0.1, parseFloat(document.getElementById('mRiceRatio').value) || DEFAULT_LITERS_PER_KG);
+  const conv = round2(kg * ratio);
+  document.getElementById('mRiceConv').value = conv;
+  updateRiceModalPreview();
+}
+
+function onModalManualLiterChange() {
+  const kg = parseFloat(document.getElementById('mRiceKg').value) || 0;
+  const conv = parseFloat(document.getElementById('mRiceConv').value) || 0;
+  if (kg > 0 && conv > 0) {
+    document.getElementById('mRiceRatio').value = round2(conv / kg);
+  }
+  updateRiceModalPreview();
+}
+
+function updateRiceModalPreview() {
+  const kg = parseFloat(document.getElementById('mRiceKg').value) || 0;
+  const ratio = parseFloat(document.getElementById('mRiceRatio').value) || DEFAULT_LITERS_PER_KG;
+  const conv = parseFloat(document.getElementById('mRiceConv').value) || round2(kg * ratio);
+  const costBag = parseFloat(document.getElementById('mRiceCostBag').value) || 0;
+  const sellBag = parseFloat(document.getElementById('mRiceSellBag').value) || 0;
+
+  const costLiter = conv > 0 ? costBag / conv : 0;
+  const costKg = kg > 0 ? costBag / kg : 0;
+  document.getElementById('mCalcCostPerLiter').textContent = formatRp(costLiter) + ' / Liter';
+  document.getElementById('mCalcFormula').textContent =
+    `${formatNum(kg)} kg × ${formatNum(ratio)} = ${formatNum(conv)} Liter  •  Modal/kg: ${formatRp(costKg)}`;
+
+  const pBagEl = document.getElementById('mProfitBag');
+  if (pBagEl) pBagEl.textContent = sellBag > 0 ? `Laba ${formatRp(sellBag - costBag)}/Krg` : '';
+}
+
+function openRiceModal(id = null) {
+  document.getElementById('editRiceId').value = id || '';
+  if (id) {
+    const r = state.riceTypes.find(x => x.id === id);
+    if (!r) return;
+    const kgBag = getKgPerBag(r);
+    const ratio = getLitersPerKg(r);
+    const litBag = getLitersPerBag(r);
+    document.getElementById('riceModalTitle').textContent = 'Edit Jenis Beras Karungan';
+    document.getElementById('mRiceName').value = r.name;
+    document.getElementById('mRiceKg').value = kgBag;
+    document.getElementById('mRiceRatio').value = ratio;
+    document.getElementById('mRiceConv').value = litBag;
+    document.getElementById('mRiceCostBag').value = r.costPerBag;
+    document.getElementById('mRiceSellBag').value = r.sellPerBag;
+    document.getElementById('mRiceStockBags').value = r.stockBags;
+  } else {
+    document.getElementById('riceModalTitle').textContent = 'Tambah Jenis Beras Karungan';
+    document.getElementById('mRiceName').value = '';
+    document.getElementById('mRiceKg').value = DEFAULT_KG_PER_BAG;
+    document.getElementById('mRiceRatio').value = DEFAULT_LITERS_PER_KG;
+    document.getElementById('mRiceConv').value = round2(DEFAULT_KG_PER_BAG * DEFAULT_LITERS_PER_KG);
+    document.getElementById('mRiceCostBag').value = '';
+    document.getElementById('mRiceSellBag').value = '';
+    document.getElementById('mRiceStockBags').value = 0;
+  }
+  updateRiceModalPreview();
+  document.getElementById('riceModal').classList.remove('hidden');
+}
+
+function closeRiceModal() {
+  document.getElementById('riceModal').classList.add('hidden');
+}
+
+async function saveRiceType() {
+  const id = document.getElementById('editRiceId').value;
+  const name = document.getElementById('mRiceName').value.trim();
+  const kgPerBag = Math.max(0.1, round2(parseFloat(document.getElementById('mRiceKg').value) || DEFAULT_KG_PER_BAG));
+  const litersPerKg = Math.max(0.1, round2(parseFloat(document.getElementById('mRiceRatio').value) || DEFAULT_LITERS_PER_KG));
+  const conv = Math.max(0.1, round2(parseFloat(document.getElementById('mRiceConv').value) || (kgPerBag * litersPerKg)));
+  const costPerBag = Math.max(0, Math.round(parseFloat(document.getElementById('mRiceCostBag').value) || 0));
+  const sellPerBag = Math.max(0, Math.round(parseFloat(document.getElementById('mRiceSellBag').value) || 0));
+  const stockBags = Math.max(0, round2(parseFloat(document.getElementById('mRiceStockBags').value) || 0));
+
+  if (!name) {
+    showToast('Nama jenis beras wajib diisi!');
+    return;
+  }
+
+  const payload = { name, kgPerBag, litersPerKg, litersPerBag: conv, costPerBag, sellPerBag, stockBags };
+
+  if (isServerOnline) {
+    try {
+      if (id) {
+        await apiFetch('/api/rice/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(payload) });
+      } else {
+        await apiFetch('/api/rice', { method: 'POST', body: JSON.stringify(payload) });
+      }
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menyimpan jenis beras: ' + err.message);
+      return;
+    }
+  } else {
+    if (id) {
+      const r = state.riceTypes.find(x => x.id === id);
+      if (r) Object.assign(r, payload);
+    } else {
+      state.riceTypes.push({ id: 'r' + Date.now(), ...payload });
+    }
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  closeRiceModal();
+  showToast('Data jenis beras disimpan!');
+}
+
+async function deleteRiceType(id) {
+  if (!confirm('Hapus jenis beras ini dari daftar?')) return;
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/rice/' + encodeURIComponent(id), { method: 'DELETE' });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menghapus: ' + err.message);
+      return;
+    }
+  } else {
+    state.riceTypes = state.riceTypes.filter(r => r.id !== id);
+    saveLocalCache();
+    refreshAllViews();
+  }
+  showToast('Jenis beras dihapus');
+}
+
+// =============================================================================
+// TAB 4: REKAPITULASI HARIAN & PERKIRAAN LABA
+// =============================================================================
+function setReportMode(mode) {
+  reportMode = mode;
+  document.getElementById('repModeDaily').classList.toggle('active', mode === 'daily');
+  document.getElementById('repModeRange').classList.toggle('active', mode === 'range');
+  document.getElementById('repMode7d').classList.toggle('active', mode === '7days');
+  document.getElementById('repModeMonth').classList.toggle('active', mode === 'month');
+  document.getElementById('repModeAll').classList.toggle('active', mode === 'all');
+  document.getElementById('dailyDateNavWrap').classList.toggle('hidden', mode !== 'daily');
+  document.getElementById('rangeDateNavWrap').classList.toggle('hidden', mode !== 'range');
+  if (mode === 'range') {
+    const sEl = document.getElementById('reportStartDate');
+    const eEl = document.getElementById('reportEndDate');
+    if (sEl) sEl.value = reportStartDate;
+    if (eEl) eEl.value = reportEndDate;
+  }
+  renderReportView();
+}
+
+function onReportRangeChange() {
+  reportStartDate = document.getElementById('reportStartDate')?.value || reportStartDate;
+  reportEndDate = document.getElementById('reportEndDate')?.value || reportEndDate;
+  renderReportView();
+}
+
+function onReportDateChange() {
+  reportDate = document.getElementById('reportDateInput').value || getLocalDateStr();
+  renderReportView();
+}
+
+function shiftReportDate(days) {
+  const d = parseDateLocal(reportDate);
+  d.setDate(d.getDate() + days);
+  reportDate = getLocalDateStr(d);
+  document.getElementById('reportDateInput').value = reportDate;
+  renderReportView();
+}
+
+function setReportToday() {
+  reportDate = getLocalDateStr();
+  document.getElementById('reportDateInput').value = reportDate;
+  renderReportView();
+}
+
+function jumpToDailyDate(dateStr) {
+  reportMode = 'daily';
+  reportDate = dateStr;
+  setReportMode('daily');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setHistorySubTab(sub) {
+  historySubTab = sub;
+  document.getElementById('subTabSales').classList.toggle('active', sub === 'sales');
+  document.getElementById('subTabCashOuts').classList.toggle('active', sub === 'cashouts');
+  document.getElementById('subTabBagOpens').classList.toggle('active', sub === 'bagopens');
+  document.getElementById('subTabPurchases').classList.toggle('active', sub === 'purchases');
+  renderHistoryList();
+}
+
+function renderReportView() {
+  const dateInput = document.getElementById('reportDateInput');
+  if (dateInput) dateInput.value = reportDate;
+
+  const { recap } = getFilteredPeriodData();
+
+  // Profit Hero (Penjualan - Modal - Pengeluaran Kas Harian)
+  const hero = document.getElementById('profitHeroCard');
+  hero.classList.toggle('negative', recap.estimatedNetProfit < 0);
+  document.getElementById('repPeriodLabel').textContent = recap.label;
+  const titleEl = document.getElementById('repProfitTitle');
+  if (titleEl) {
+    titleEl.textContent = reportMode === 'daily' ? 'PERKIRAAN LABA HARIAN' : 'PERKIRAAN LABA PERIODE';
+  }
+  document.getElementById('repEstNetProfit').textContent = formatRp(recap.estimatedNetProfit);
+  document.getElementById('repProfitMarginText').textContent =
+    `Penjualan ${formatRp(recap.omzet)} − Modal ${formatRp(recap.totalCost)} − Pengeluaran Kas ${formatRp(recap.operationalExpense)} = ${formatRp(recap.estimatedNetProfit)} • Margin ${recap.profitMarginPct}%`;
+
+  const extraNote = document.getElementById('repProfitExtraNote');
+  if (extraNote) {
+    if (recap.nonOperationalCashOut > 0) {
+      const afterAll = recap.omzet - recap.totalCost - recap.totalCashOut;
+      extraNote.classList.remove('hidden');
+      extraNote.textContent = `Laba Kotor: ${formatRp(recap.grossProfit)} • Non-Beban (Stok/Setor): ${formatRp(recap.nonOperationalCashOut)} • Setelah semua kas keluar: ${formatRp(afterAll)}`;
+    } else {
+      extraNote.classList.add('hidden');
+      extraNote.textContent = '';
+    }
+  }
+
+  document.getElementById('repOmzet').textContent = formatRp(recap.omzet);
+  document.getElementById('repModal').textContent = '-' + formatRp(recap.totalCost);
+  document.getElementById('repOpExpense').textContent = '-' + formatRp(recap.operationalExpense);
+  document.getElementById('repGrossProfit').textContent = formatRp(recap.estimatedNetProfit);
+
+  // KPIs
+  document.getElementById('repTxCount').textContent = `${recap.salesCount} Trx`;
+  document.getElementById('repPaymentSplit').textContent =
+    `Tunai ${formatRp(recap.omzetCash)} | Non-Tunai ${formatRp(recap.omzetNonCash)}`;
+  document.getElementById('repVolumeSplit').textContent =
+    `${formatNum(recap.literSold)} Liter & ${formatNum(recap.bagSold)} Karung`;
+  document.getElementById('repVolumeOmzet').textContent =
+    `Ecer ${formatRp(recap.literOmzet)} | Karung ${formatRp(recap.bagOmzet)}`;
+  document.getElementById('repAllCashOut').textContent = formatRp(recap.totalCashOut);
+  document.getElementById('repCashOutDetail').textContent =
+    `Biaya ${formatRp(recap.operationalExpense)} | Stok/Setor ${formatRp(recap.nonOperationalCashOut)}`;
+
+  if (reportMode === 'daily') {
+    document.getElementById('repDrawerCash').textContent = formatRp(recap.estimatedDrawerCash);
+    document.getElementById('repDrawerNote').textContent =
+      `Awal ${formatRp(recap.openingCash)} + Tunai − Keluar`;
+  } else {
+    document.getElementById('repDrawerCash').textContent = formatRp(recap.netCashFlow);
+    document.getElementById('repDrawerNote').textContent = 'Arus Kas Tunai (Omzet Tunai − Total Kas Keluar)';
+  }
+
+  renderDailyStockValuation();
+  renderWeeklyChart();
+  renderRiceBreakdown(recap);
+  renderDailyRecapTable();
+  renderHistoryList();
+}
+
+function renderDailyStockValuation() {
+  const todayStr = getLocalDateStr();
+  const targetDate = reportMode === 'daily' ? reportDate : todayStr;
+  const isToday = targetDate === todayStr;
+  const snap = getStockSnapshotForDate(targetDate);
+
+  const badgeEl = document.getElementById('repStockDateBadge');
+  const subEl = document.getElementById('repStockSubtitle');
+  const bagsQtyEl = document.getElementById('repStockBagsQty');
+  const bagsValEl = document.getElementById('repStockBagsVal');
+  const litQtyEl = document.getElementById('repStockLitersQty');
+  const litValEl = document.getElementById('repStockLitersVal');
+  const totalValEl = document.getElementById('repStockTotalVal');
+  const bagsBody = document.getElementById('dailyStockBagsBody');
+  const bagsFoot = document.getElementById('dailyStockBagsFoot');
+  const retailBody = document.getElementById('dailyStockRetailBody');
+  const retailFoot = document.getElementById('dailyStockRetailFoot');
+
+  if (badgeEl) {
+    badgeEl.textContent = isToday
+      ? `Live Hari Ini (${formatDateId(targetDate, false)})`
+      : `Posisi ${formatDateId(targetDate)}`;
+  }
+
+  const bagItems = snap?.bagItems || snap?.items || [];
+  const retailItems = snap?.retailItems || [];
+
+  if (!snap || (bagItems.length === 0 && retailItems.length === 0)) {
+    if (subEl) subEl.textContent = `Belum ada catatan posisi stok pada tanggal ${formatDateId(targetDate)}.`;
+    if (bagsQtyEl) bagsQtyEl.textContent = '-';
+    if (bagsValEl) bagsValEl.textContent = 'Perkiraan Nilai: -';
+    if (litQtyEl) litQtyEl.textContent = '-';
+    if (litValEl) litValEl.textContent = 'Perkiraan Nilai: -';
+    if (totalValEl) totalValEl.textContent = '-';
+    if (bagsBody) bagsBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:14px;">Belum ada data stok karungan.</td></tr>';
+    if (bagsFoot) bagsFoot.innerHTML = '';
+    if (retailBody) retailBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:14px;">Belum ada data kotak eceran.</td></tr>';
+    if (retailFoot) retailFoot.innerHTML = '';
+    return;
+  }
+
+  if (subEl) {
+    subEl.textContent = isToday
+      ? 'Karungan (berdasarkan harga beli) & Kotak Eceran (berdasarkan harga jual per liter)'
+      : `Rekaman posisi stok ${formatDateId(targetDate)} (${snap.updatedAt || '-'}) — Karungan (beli) & Eceran (jual)`;
+  }
+
+  if (bagsQtyEl) bagsQtyEl.textContent = `${formatNum(snap.totalBags)} Karung`;
+  if (bagsValEl) bagsValEl.textContent = `Nilai Beli: ${formatRp(snap.totalBagsValue)}`;
+  if (litQtyEl) litQtyEl.textContent = `${formatNum(snap.totalLiters)} Liter`;
+  if (litValEl) litValEl.textContent = `Nilai Jual: ${formatRp(snap.totalRetailValue)}`;
+  if (totalValEl) totalValEl.textContent = formatRp(snap.totalStockValue);
+
+  if (bagsBody) {
+    bagsBody.innerHTML = bagItems.map(item => `
+      <tr>
+        <td style="font-weight:800;">${escapeHtml(item.name)} <span style="font-size:10.5px;color:var(--text-muted);">(${formatNum(item.kgPerBag || 25)}kg)</span></td>
+        <td class="num-right" style="font-weight:800;color:var(--brand-dark);">${formatNum(item.stockBags)} Krg</td>
+        <td class="num-right" style="color:var(--text-muted);">${formatRp(item.costPerBag)}</td>
+        <td class="num-right" style="font-weight:800;">${formatRp(item.bagsValue)}</td>
+      </tr>
+    `).join('');
+  }
+  if (bagsFoot) {
+    bagsFoot.innerHTML = `
+      <tr style="background:var(--brand-soft);border-top:2px solid var(--brand);">
+        <td style="font-weight:800;color:var(--brand-darker);">TOTAL KARUNGAN</td>
+        <td class="num-right" style="font-weight:800;color:var(--brand-darker);">${formatNum(snap.totalBags)} Krg</td>
+        <td></td>
+        <td class="num-right" style="font-weight:800;color:var(--brand);">${formatRp(snap.totalBagsValue)}</td>
+      </tr>
+    `;
+  }
+
+  if (retailBody) {
+    retailBody.innerHTML = retailItems.map(item => `
+      <tr>
+        <td style="font-weight:800;">
+          ${escapeHtml(item.name)}
+          <div style="font-size:10px;color:var(--text-muted);font-weight:600;">${escapeHtml(item.mixNotes || '')}</div>
+        </td>
+        <td class="num-right" style="font-weight:800;color:#b45309;">${formatNum(item.stockLiters)} L</td>
+        <td class="num-right" style="color:var(--accent-dark);font-weight:700;">${formatRp(item.pricePerLiter)}/L</td>
+        <td class="num-right" style="font-weight:800;">${formatRp(item.retailValue)}</td>
+      </tr>
+    `).join('');
+  }
+  if (retailFoot) {
+    retailFoot.innerHTML = `
+      <tr style="background:var(--accent-soft);border-top:2px solid #f59e0b;">
+        <td style="font-weight:800;color:#92400e;">TOTAL KOTAK ECERAN</td>
+        <td class="num-right" style="font-weight:800;color:#92400e;">${formatNum(snap.totalLiters)} L</td>
+        <td></td>
+        <td class="num-right" style="font-weight:800;color:#b45309;">${formatRp(snap.totalRetailValue)}</td>
+      </tr>
+    `;
+  }
+}
+
+function renderWeeklyChart() {
+  const box = document.getElementById('weeklyChartBox');
+  const today = parseDateLocal(getLocalDateStr());
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const ds = getLocalDateStr(d);
+    const r = computeDailyRecap(ds);
+    days.push({
+      date: ds,
+      short: d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' }),
+      omzet: r.omzet,
+      expense: r.operationalExpense,
+      profit: Math.max(0, r.estimatedNetProfit),
+      rawProfit: r.estimatedNetProfit
+    });
+  }
+
+  const maxVal = Math.max(100000, ...days.map(d => Math.max(d.omzet, d.expense, d.profit)));
+  const svgW = 520;
+  const svgH = 195;
+  const chartH = 138;
+  const topPad = 18;
+  const groupW = svgW / days.length;
+
+  const bars = days.map((d, idx) => {
+    const gx = idx * groupW + 10;
+    const bw = 13;
+    const hOmzet = Math.round((d.omzet / maxVal) * chartH);
+    const hExp = Math.round((d.expense / maxVal) * chartH);
+    const hProf = Math.round((d.profit / maxVal) * chartH);
+    const baseY = topPad + chartH;
+    const isSel = reportMode === 'daily' && d.date === reportDate;
+
+    return `
+      <g style="cursor:pointer;" onclick="jumpToDailyDate('${d.date}')">
+        ${isSel ? `<rect x="${gx - 4}" y="4" width="${groupW - 12}" height="${svgH - 8}" rx="8" fill="#f0fdf4" stroke="#86efac" />` : ''}
+        <rect x="${gx + 4}" y="${baseY - hOmzet}" width="${bw}" height="${Math.max(2, hOmzet)}" rx="3" fill="#15803d">
+          <title>${d.short} Omzet: ${formatRp(d.omzet)}</title>
+        </rect>
+        <rect x="${gx + 20}" y="${baseY - hExp}" width="${bw}" height="${Math.max(2, hExp)}" rx="3" fill="#dc2626">
+          <title>${d.short} Biaya Kas: ${formatRp(d.expense)}</title>
+        </rect>
+        <rect x="${gx + 36}" y="${baseY - hProf}" width="${bw}" height="${Math.max(2, hProf)}" rx="3" fill="#d97706">
+          <title>${d.short} Perkiraan Laba: ${formatRp(d.rawProfit)}</title>
+        </rect>
+        <text x="${gx + 26}" y="${svgH - 12}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${isSel ? '#15803d' : '#475569'}">${d.short}</text>
+      </g>
+    `;
+  }).join('');
+
+  box.innerHTML = `
+    <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;height:auto;display:block;">
+      <line x1="8" y1="${topPad + chartH}" x2="${svgW - 8}" y2="${topPad + chartH}" stroke="#cbd5e1" stroke-width="1.5" />
+      <line x1="8" y1="${topPad + chartH / 2}" x2="${svgW - 8}" y2="${topPad + chartH / 2}" stroke="#e2e8f0" stroke-dasharray="4 4" />
+      ${bars}
+    </svg>
+  `;
+}
+
+function renderRiceBreakdown(recap) {
+  const container = document.getElementById('riceBreakdownContainer');
+  if (!recap.byRice || recap.byRice.length === 0) {
+    container.innerHTML = '<div class="empty-state">Belum ada penjualan beras pada periode ini.</div>';
+    return;
+  }
+  container.innerHTML = `
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Jenis Beras</th>
+            <th class="num-right">Ecer (L)</th>
+            <th class="num-right">Karung</th>
+            <th class="num-right">Omzet</th>
+            <th class="num-right">Laba Kotor</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${recap.byRice.map(r => `
+            <tr>
+              <td style="font-weight:800;">${escapeHtml(r.name)}</td>
+              <td class="num-right">${formatNum(r.liters)} L</td>
+              <td class="num-right">${formatNum(r.bags)} Krg</td>
+              <td class="num-right" style="color:var(--brand);font-weight:800;">${formatRp(r.omzet)}</td>
+              <td class="num-right" style="color:var(--accent-dark);font-weight:800;">${formatRp(r.profit)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderDailyRecapTable() {
+  const tbody = document.getElementById('dailyRecapTableBody');
+  const dates = getAllActiveDates();
+  const todayStr = getLocalDateStr();
+
+  if (dates.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:20px;">Belum ada aktivitas tercatat.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = dates.map(d => {
+    const r = computeDailyRecap(d);
+    const snap = r.stockSnapshot;
+    const isSel = reportMode === 'daily' && d === reportDate;
+    const isToday = d === todayStr;
+    const profitColor = r.estimatedNetProfit < 0 ? 'var(--danger)' : 'var(--brand-dark)';
+    const stockCell = snap
+      ? `<div style="font-weight:800;color:var(--brand-dark);">${formatRp(snap.totalStockValue)}</div><div style="font-size:10.5px;color:var(--text-muted);">${formatNum(snap.totalBags)} Krg • ${formatNum(snap.totalLiters)} L</div>`
+      : '<span style="color:var(--text-muted);">-</span>';
+    const kasCell = r.nonOperationalCashOut > 0
+      ? `<div style="color:var(--danger);font-weight:700;">-${formatRp(r.operationalExpense)}</div><div style="font-size:10.5px;color:var(--text-muted);">Total kas: -${formatRp(r.totalCashOut)}</div>`
+      : `<span style="color:var(--danger);font-weight:700;">${r.operationalExpense > 0 ? '-' + formatRp(r.operationalExpense) : 'Rp 0'}</span>`;
+    return `
+      <tr class="clickable ${isSel ? 'row-selected' : ''}" onclick="jumpToDailyDate('${d}')">
+        <td style="font-weight:800;">
+          ${formatDateId(d)}
+          ${isToday ? '<span class="badge badge-brand" style="margin-left:4px;">Hari Ini</span>' : ''}
+        </td>
+        <td class="num-right">${r.salesCount}</td>
+        <td class="num-right" style="font-weight:700;">${formatRp(r.omzet)}</td>
+        <td class="num-right" style="color:var(--text-soft);">${r.totalCost > 0 ? '-' + formatRp(r.totalCost) : 'Rp 0'}</td>
+        <td class="num-right">${kasCell}</td>
+        <td class="num-right" style="font-weight:800;color:${profitColor};">${formatRp(r.estimatedNetProfit)}</td>
+        <td class="num-right">${stockCell}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderHistoryList() {
+  const { sales, purchases, bagOpens, cashOuts } = getFilteredPeriodData();
+  const container = document.getElementById('historyListContainer');
+  const badge = document.getElementById('historyCountBadge');
+
+  if (historySubTab === 'sales') {
+    badge.textContent = `${sales.length} transaksi`;
+    if (sales.length === 0) {
+      container.innerHTML = '<div class="empty-state">Belum ada transaksi penjualan pada periode ini.</div>';
+      return;
+    }
+    container.innerHTML = sales.map(tx => {
+      const payBadge = (tx.paymentMethod || 'tunai') === 'transfer'
+        ? '<span class="badge badge-info">Transfer/QRIS</span>'
+        : '<span class="badge badge-brand">Tunai</span>';
+      const itemsHtml = (tx.items || []).map(i => {
+        const tag = i.mode === 'karung'
+          ? '<span class="badge badge-brand">KARUNG</span>'
+          : '<span class="badge badge-amber">ECER</span>';
+        return `<div class="item-sub">${escapeHtml(i.riceName)} ${tag} — ${formatNum(i.qty)} ${i.unit} (${formatRp(i.subtotal)})</div>`;
+      }).join('');
+      return `
+        <div class="item-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="font-size:12px;font-weight:700;color:var(--text-muted);">
+              ${tx.date} • ${tx.timestamp} ${payBadge} ${tx.customerName ? '• <b>' + escapeHtml(tx.customerName) + '</b>' : ''}
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" onclick="openReceiptForTx('${escapeHtml(tx.id)}')" class="btn btn-soft btn-xs">Struk</button>
+              <button type="button" onclick="deleteSale('${escapeHtml(tx.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
+            </div>
+          </div>
+          <div>${itemsHtml}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--border);">
+            <span style="font-weight:800;color:var(--brand);font-size:16px;">${formatRp(tx.total)}</span>
+            <span class="badge badge-amber">Laba Kotor: ${formatRp(tx.totalProfit)}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+    return;
+  }
+
+  if (historySubTab === 'cashouts') {
+    badge.textContent = `${cashOuts.length} catatan`;
+    if (cashOuts.length === 0) {
+      container.innerHTML = '<div class="empty-state">Belum ada uang keluar kas pada periode ini.</div>';
+      return;
+    }
+    container.innerHTML = cashOuts.map(c => {
+      const cat = getCategoryMeta(c.category);
+      const affects = typeof c.affectsProfit === 'boolean' ? c.affectsProfit : cat.affectsProfit;
+      return `
+        <div class="item-row">
+          <div>
+            <div class="item-title">
+              ${cat.icon} ${escapeHtml(c.note)}
+              ${affects ? '<span class="badge badge-danger">Biaya Laba</span>' : '<span class="badge badge-info">Non-Beban</span>'}
+            </div>
+            <div class="item-sub">${c.date} • ${c.timestamp || ''} • ${cat.label}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-weight:800;color:var(--danger);">-${formatRp(c.amount)}</span>
+            <button type="button" onclick="deleteCashOut('${escapeHtml(c.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+    return;
+  }
+
+  if (historySubTab === 'bagopens') {
+    badge.textContent = `${bagOpens.length} buka karung`;
+    if (bagOpens.length === 0) {
+      container.innerHTML = '<div class="empty-state">Belum ada aktivitas buka karung pada periode ini.</div>';
+      return;
+    }
+    container.innerHTML = bagOpens.map(b => `
+      <div class="item-row">
+        <div>
+          <div class="item-title">
+            ✂️ ${escapeHtml(b.riceName)}
+            <span class="badge badge-amber">-${formatNum(b.bags)} Krg → +${formatNum(b.addedLiters)} L</span>
+          </div>
+          <div class="item-sub">
+            ${b.date} • ${b.timestamp || ''}${b.tierName ? ' • ke <b>' + escapeHtml(b.tierName) + '</b>' : ''}${b.newAvgCost ? ` (Modal Mix: ${formatRp(b.newAvgCost)}/L)` : ''}${b.note ? ' • ' + escapeHtml(b.note) : ''}
+          </div>
+        </div>
+        <button type="button" onclick="deleteBagOpen('${escapeHtml(b.id)}')" class="btn btn-danger-soft btn-xs">Batalkan</button>
+      </div>
+    `).join('');
+    return;
+  }
+
+  badge.textContent = `${purchases.length} belanja`;
+  if (purchases.length === 0) {
+    container.innerHTML = '<div class="empty-state">Belum ada riwayat belanja supplier pada periode ini.</div>';
+    return;
+  }
+  container.innerHTML = purchases.map(p => `
+    <div class="item-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:12px;font-weight:700;color:var(--text-muted);">
+          ${p.date} • ${p.timestamp || ''} ${p.supplierName ? '• ' + escapeHtml(p.supplierName) : ''}
+          ${p.paidFromCash ? '<span class="badge badge-info">Potong Kas Laci</span>' : ''}
+        </span>
+        <button type="button" onclick="deletePurchase('${escapeHtml(p.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>
+      </div>
+      <div style="font-weight:800;font-size:14px;">${escapeHtml(p.riceName)} — ${formatNum(p.bags)} Karung (${formatNum(p.addedLiters)} L)</div>
+      <div class="item-sub">Beli ${formatRp(p.pricePerBag)}/krg → Modal <b style="color:var(--brand);">${formatRp(p.costPerLiter)}/L</b></div>
+      <div style="font-weight:800;font-size:15px;">Total Belanja: ${formatRp(p.totalBuy)}</div>
+    </div>
+  `).join('');
+}
+
+async function deleteSale(id) {
+  if (!confirm('Hapus transaksi penjualan ini? Stok beras akan dikembalikan otomatis.')) return;
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/sales/' + encodeURIComponent(id) + '?restoreStock=true', { method: 'DELETE' });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menghapus transaksi: ' + err.message);
+      return;
+    }
+  } else {
+    const tx = state.sales.find(s => s.id === id);
+    if (tx && Array.isArray(tx.items)) {
+      tx.items.forEach(item => {
+        if (item.mode === 'karung') {
+          const rice = state.riceTypes.find(r => r.id === item.riceId);
+          if (rice) rice.stockBags = round2((rice.stockBags || 0) + item.qty);
+        } else {
+          const tier = (state.retailTiers || []).find(t => t.id === (item.tierId || item.riceId));
+          if (tier) tier.stockLiters = round2((tier.stockLiters || 0) + item.qty);
+        }
+      });
+    }
+    state.sales = state.sales.filter(s => s.id !== id);
+    saveLocalCache();
+    refreshAllViews();
+  }
+  showToast('Transaksi dihapus & stok dikembalikan');
+}
+
+async function deletePurchase(id) {
+  if (!confirm('Hapus riwayat pembelian supplier ini? Stok & kas keluar terkait akan dibatalkan.')) return;
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/purchases/' + encodeURIComponent(id) + '?revertStock=true', { method: 'DELETE' });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal menghapus pembelian: ' + err.message);
+      return;
+    }
+  } else {
+    const p = state.purchases.find(x => x.id === id);
+    if (p) {
+      const rice = state.riceTypes.find(r => r.id === p.riceId || r.name === p.riceName);
+      if (rice) {
+        rice.stockBags = Math.max(0, round2((rice.stockBags || 0) - p.bags));
+      }
+      if (p.linkedCashOutId) {
+        state.cashOuts = state.cashOuts.filter(c => c.id !== p.linkedCashOutId);
+      }
+    }
+    state.purchases = state.purchases.filter(x => x.id !== id);
+    saveLocalCache();
+    refreshAllViews();
+  }
+  showToast('Riwayat pembelian dihapus');
+}
+
+// =============================================================================
+// SHARE WA, EXPORT CSV & BACKUP / RESTORE JSON
+// =============================================================================
+function shareDailyRecapWA() {
+  const { recap } = getFilteredPeriodData();
+  const lines = [
+    '================================',
+    '  REKAP DUTA BERAS SRIKANDI     ',
+    '================================',
+    recap.label,
+    '--------------------------------',
+    `Jumlah Transaksi : ${recap.salesCount} trx`,
+    `Terjual Ecer     : ${formatNum(recap.literSold)} Liter (${formatRp(recap.literOmzet)})`,
+    `Terjual Karung   : ${formatNum(recap.bagSold)} Karung (${formatRp(recap.bagOmzet)})`,
+    `Buka Karung      : ${formatNum(recap.openedBagsTotal || 0)} Karung (+${formatNum(recap.openedLitersTotal || 0)} L ke kotak)`,
+    '--------------------------------',
+    `Penjualan        : ${formatRp(recap.omzet)}`,
+    `  - Tunai        : ${formatRp(recap.omzetCash)}`,
+    `  - Transfer/QR  : ${formatRp(recap.omzetNonCash)}`,
+    `Modal Beras      : -${formatRp(recap.totalCost)}`,
+    `Pengeluaran Kas  : -${formatRp(recap.operationalExpense)}`,
+    `PERKIRAAN LABA   : ${formatRp(recap.estimatedNetProfit)} (${recap.profitMarginPct}%)`,
+    '--------------------------------'
+  ];
+  if (reportMode === 'daily') {
+    lines.push(`Saldo Awal Laci  : ${formatRp(recap.openingCash)}`);
+    lines.push(`Total Kas Keluar : -${formatRp(recap.totalCashOut)}`);
+    lines.push(`EST. UANG LACI   : ${formatRp(recap.estimatedDrawerCash)}`);
+    lines.push('--------------------------------');
+  }
+  const targetStockDate = reportMode === 'daily' ? reportDate : getLocalDateStr();
+  const stockSnap = getStockSnapshotForDate(targetStockDate);
+  if (stockSnap) {
+    lines.push('Posisi Stok & Perkiraan Nilai:');
+    lines.push(`• Karungan (Beli) : ${formatNum(stockSnap.totalBags)} Krg (${formatRp(stockSnap.totalBagsValue)})`);
+    lines.push(`• Eceran (Jual)   : ${formatNum(stockSnap.totalLiters)} L (${formatRp(stockSnap.totalRetailValue)})`);
+    lines.push(`• TOTAL NILAI STOK : ${formatRp(stockSnap.totalStockValue)}`);
+    lines.push('--------------------------------');
+  }
+  if (recap.byRice.length > 0) {
+    lines.push('Rincian Penjualan Per Beras:');
+    recap.byRice.forEach(r => {
+      lines.push(`• ${r.name}: ${formatNum(r.liters)}L / ${formatNum(r.bags)} Krg (${formatRp(r.omzet)})`);
+    });
+  }
+  lines.push('================================');
+  window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+}
+
+function exportDailyRecapCSV() {
+  const dates = getAllActiveDates();
+  const header = ['Tanggal', 'Jml_Transaksi', 'Liter_Terjual', 'Karung_Terjual', 'Omzet_Total', 'Omzet_Tunai', 'Omzet_NonTunai', 'HPP_Modal', 'Laba_Kotor', 'Biaya_Operasional_Kas', 'Kas_Keluar_NonOperasional', 'Total_Kas_Keluar', 'Perkiraan_Laba_Bersih', 'Saldo_Awal_Laci', 'Estimasi_Uang_Laci', 'Stok_Karungan', 'Nilai_Stok_Karungan', 'Stok_Eceran_Liter', 'Nilai_Stok_Eceran', 'Total_Perkiraan_Nilai_Stok'];
+  const rows = dates.map(d => {
+    const r = computeDailyRecap(d);
+    const s = r.stockSnapshot || {};
+    return [
+      d, r.salesCount, r.literSold, r.bagSold, r.omzet, r.omzetCash, r.omzetNonCash,
+      r.totalCost, r.grossProfit, r.operationalExpense, r.nonOperationalCashOut,
+      r.totalCashOut, r.estimatedNetProfit, r.openingCash, r.estimatedDrawerCash,
+      s.totalBags ?? '', s.totalBagsValue ?? '', s.totalLiters ?? '', s.totalRetailValue ?? '', s.totalStockValue ?? ''
+    ].join(',');
+  });
+  const csv = [header.join(','), ...rows].join('\n');
+  downloadFile(`rekap-harian-srikandi-${getLocalDateStr()}.csv`, csv, 'text/csv;charset=utf-8;');
+  showToast('CSV Rekap Harian berhasil diunduh!');
+}
+
+function exportBackupJSON() {
+  const data = JSON.stringify(state, null, 2);
+  downloadFile(`backup-duta-beras-srikandi-${getLocalDateStr()}.json`, data, 'application/json');
+  showToast('Backup JSON berhasil diunduh!');
+}
+
+function triggerImportJSON() {
+  document.getElementById('importJsonFile').click();
+}
+
+function handleImportJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!parsed || !Array.isArray(parsed.riceTypes)) {
+        throw new Error('Struktur file backup tidak sesuai');
+      }
+      if (!confirm('Timpa data saat ini dengan file backup?')) return;
+      if (isServerOnline) {
+        await apiFetch('/api/import', { method: 'POST', body: JSON.stringify(parsed) });
+        await syncStateFromServer();
+      } else {
+        state = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...parsed };
+        saveLocalCache();
+        refreshAllViews();
+      }
+      showToast('Data backup berhasil dipulihkan!');
+    } catch (err) {
+      showToast('Gagal restore backup: ' + err.message);
+    } finally {
+      event.target.value = '';
+    }
+  };
+  reader.readAsText(file);
+}
+
+function downloadFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// =============================================================================
+// INIT
+// =============================================================================
+window.addEventListener('DOMContentLoaded', () => {
+  const todayStr = getLocalDateStr();
+  activeDate = todayStr;
+  kasDate = todayStr;
+  reportDate = todayStr;
+  reportEndDate = todayStr;
+  const weekStart = parseDateLocal(todayStr);
+  weekStart.setDate(weekStart.getDate() - 6);
+  reportStartDate = getLocalDateStr(weekStart);
+
+  syncAllDateInputs();
+  startLiveClock();
+  setSaleMode('liter');
+  setPaymentMethod('tunai');
+  syncStateFromServer();
+});

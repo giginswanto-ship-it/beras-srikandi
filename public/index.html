@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DUTA BERAS SRIKANDI — Kasir, Kas Harian & Rekap Laba</title>
+  <link rel="stylesheet" href="styles.css?v=10" />
+</head>
+<body>
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <div class="brand-logo">🌾</div>
+        <div>
+          <h1 class="brand-title">DUTA BERAS SRIKANDI</h1>
+          <p class="brand-sub">Kasir Ecer/Karung • Kas Keluar Harian • Rekap & Perkiraan Laba</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span id="connectionPill" class="status-pill" title="Status Database">
+          <span class="status-dot"></span>
+          <span id="connectionText">Server</span>
+        </span>
+        <button type="button" id="headerDateBtn" onclick="toggleGlobalDateBar()" class="date-chip" title="Klik untuk ubah tanggal aktif">
+          <div id="headerDate">📅 -</div>
+          <div id="headerClock" style="font-size:10px;color:#bbf7d0;font-weight:700;">--:--:--</div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Panel Pemilih Tanggal Aktif (Klik Tanggal di Header untuk Buka/Tutup) -->
+    <div id="globalDateBar" class="date-bar-panel hidden no-print">
+      <div class="date-bar-inner">
+        <button type="button" onclick="shiftActiveDate(-1)" class="btn btn-xs" style="background:rgba(255,255,255,0.18);color:#fff;">◀</button>
+        <input type="date" id="activeDateInput" onchange="onGlobalDateChange()" />
+        <button type="button" onclick="shiftActiveDate(1)" class="btn btn-xs" style="background:rgba(255,255,255,0.18);color:#fff;">▶</button>
+        <button type="button" onclick="setActiveDateToday()" class="btn btn-xs" style="background:#fef3c7;color:#92400e;">Hari Ini</button>
+      </div>
+    </div>
+
+    <!-- Peringatan Jika Tanggal Aktif Bukan Hari Ini -->
+    <div id="backdateNoticeBar" class="backdate-banner hidden no-print">
+      <div class="backdate-inner">
+        <span id="backdateNoticeText">📅 Mode Tanggal: -</span>
+        <button type="button" onclick="setActiveDateToday()" class="btn btn-amber btn-xs" style="min-height:26px;padding:2px 8px;">Ke Hari Ini</button>
+      </div>
+    </div>
+
+    <!-- Ticker Ringkasan Harian -->
+    <div class="pulse-strip">
+      <div class="pulse-inner">
+        <div class="pulse-item">
+          <span id="pulseOmzetLabel" class="pulse-label">Omzet Hari Ini</span>
+          <span id="pulseOmzet" class="pulse-val">Rp 0</span>
+        </div>
+        <div class="pulse-item">
+          <span id="pulseCashOutLabel" class="pulse-label">Kas Keluar Hari Ini</span>
+          <span id="pulseCashOut" class="pulse-val rose">Rp 0</span>
+        </div>
+        <div class="pulse-item">
+          <span class="pulse-label">Perkiraan Laba Harian</span>
+          <span id="pulseNetProfit" class="pulse-val amber">Rp 0</span>
+          <span style="font-size:10px;color:#d1fae5;font-weight:600;">Jual − Modal − Kas</span>
+        </div>
+        <div class="pulse-item">
+          <span class="pulse-label">Est. Uang Laci</span>
+          <span id="pulseDrawer" class="pulse-val">Rp 0</span>
+        </div>
+        <div class="pulse-item pulse-item-stock">
+          <span class="pulse-label">Stok & Perkiraan Nilai</span>
+          <span id="pulseStockVal" class="pulse-val" style="color:#86efac;">Rp 0</span>
+          <span id="pulseStockQty" style="font-size:10.5px;color:#d1fae5;font-weight:700;">0 Krg • 0 L</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== DESKTOP NAV ==================== -->
+    <nav class="desktop-nav">
+      <div class="desktop-nav-inner">
+        <button onclick="switchTab('kasir')" id="dnav-kasir" class="dnav-btn active">🛒 Kasir Penjualan</button>
+        <button onclick="switchTab('kas')" id="dnav-kas" class="dnav-btn">💸 Kas Keluar Harian</button>
+        <button onclick="switchTab('stok')" id="dnav-stok" class="dnav-btn">📦 Beli Supplier & Stok</button>
+        <button onclick="switchTab('laporan')" id="dnav-laporan" class="dnav-btn">📊 Rekap Harian & Laba</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="app-main">
+
+    <!-- ============================================================ -->
+    <!-- TAB 1: KASIR PENJUALAN                                       -->
+    <!-- ============================================================ -->
+    <section id="view-kasir">
+      <div class="grid-split">
+        <!-- Kolom Kiri: Pilih Mode & Tambah Item -->
+        <div class="stack">
+          <div class="grid-2">
+            <button id="btnModeLiter" onclick="setSaleMode('liter')" class="mode-card active-liter">
+              <div class="mode-top">
+                <span class="badge badge-amber">Ecer</span>
+                <span style="font-size:20px;">⚖️</span>
+              </div>
+              <div>
+                <div class="mode-title">JUAL ECER</div>
+                <div class="mode-sub">Tipe Harga / Liter (Mix)</div>
+              </div>
+            </button>
+
+            <button id="btnModeKarung" onclick="setSaleMode('karung')" class="mode-card">
+              <div class="mode-top">
+                <span class="badge badge-brand">Grosir</span>
+                <span style="font-size:20px;">📦</span>
+              </div>
+              <div>
+                <div class="mode-title">JUAL KARUNG</div>
+                <div class="mode-sub">Per Jenis Beras / Karung</div>
+              </div>
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 id="kasirFormTitle" class="card-title" style="color:var(--brand-dark);">Transaksi Ecer (Per Tipe Harga)</h2>
+                <p id="kasirFormSub" class="card-sub">Pilih tipe harga per liter & jumlah liter</p>
+              </div>
+              <span id="kasirModeBadge" class="badge badge-amber">Mode Liter</span>
+            </div>
+
+            <div class="inline-date-row">
+              <label for="kasirDateInput">📅 Tanggal Transaksi</label>
+              <input type="date" id="kasirDateInput" onchange="onFormDateChange('kasirDateInput')" />
+            </div>
+
+            <!-- MODE ECER: PILIH TIPE HARGA PER LITER (HASIL MIX) -->
+            <div id="kasirRetailTierWrap" class="field">
+              <label class="field-label">
+                <span>Pilih Tipe Harga Beras Eceran (Per Liter)</span>
+                <span id="kasirLowTierBadge" class="badge badge-danger hidden">Kotak Tipis</span>
+              </label>
+              <div id="kasirRetailTierGrid" class="grid-2" style="gap:8px;margin-bottom:8px;"></div>
+              <div id="kasirTierStockInfo" class="helper-text" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700;">
+                <span>Kotak: -</span>
+                <span>Harga: -</span>
+              </div>
+              <div id="kasirQuickOpenBagBar" class="hidden" style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);border:1.5px solid #f59e0b;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <span id="kasirQuickOpenBagText" style="font-size:12px;font-weight:800;color:#92400e;">Kotak eceran menipis!</span>
+                <button type="button" onclick="jumpToOpenBagForSelectedTier()" class="btn btn-amber btn-xs">✂️ Buka Karung ke Kotak Ini</button>
+              </div>
+            </div>
+
+            <!-- MODE KARUNG: PILIH JENIS BERAS PER KARUNG -->
+            <div id="kasirKarungSelectWrap" class="field hidden">
+              <label class="field-label" for="kasirRiceSelect">
+                <span>Pilih Jenis Beras (Karungan)</span>
+                <span id="kasirLowStockBadge" class="badge badge-danger hidden">Stok Menipis</span>
+              </label>
+              <select id="kasirRiceSelect" onchange="updateKasirCalc()" class="select"></select>
+              <div id="kasirStockInfo" class="helper-text" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700;">
+                <span>Stok: -</span>
+                <span>Harga: -</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label id="kasirQtyLabel" class="field-label" for="kasirQtyInput">Jumlah Liter (Bulat: 1L, 2L, 3L, 4L, ...)</label>
+              <div class="input-row">
+                <button type="button" onclick="stepKasirQty(-1)" class="btn btn-soft" style="min-width:48px;font-size:20px;">−</button>
+                <input type="text" id="kasirQtyInput" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="1" onbeforeinput="if(event.data && /[^0-9]/.test(event.data)) event.preventDefault();" oninput="sanitizeKasirQtyInput(false); updateKasirCalc()" onblur="sanitizeKasirQtyInput(true); updateKasirCalc()" class="input input-lg" placeholder="1" />
+                <button type="button" onclick="stepKasirQty(1)" class="btn btn-soft" style="min-width:48px;font-size:20px;">+</button>
+                <span id="kasirQtyUnit" class="unit-box">Liter</span>
+              </div>
+              <div id="quickQtyButtons" style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px;"></div>
+            </div>
+
+            <div class="highlight-box" style="margin-bottom:14px;">
+              <div>
+                <div class="meta-label">Subtotal Item</div>
+                <div id="kasirItemSubtotal" class="big-num brand">Rp 0</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="meta-label">Laba Kotor Item</div>
+                <div id="kasirItemProfit" class="big-num amber" style="font-size:19px;">Rp 0</div>
+              </div>
+            </div>
+
+            <button onclick="addToCart()" class="btn btn-brand btn-block">+ Tambah ke Keranjang</button>
+          </div>
+        </div>
+
+        <!-- Kolom Kanan: Keranjang & Pembayaran -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">
+              🛒 Keranjang Belanja
+              <span id="cartCountBadge" class="badge badge-brand">0</span>
+            </h3>
+            <button onclick="clearCart()" id="btnClearCart" class="btn btn-danger-soft btn-xs hidden">Kosongkan</button>
+          </div>
+
+          <div id="lastSavedTxBar" class="hidden" style="margin-bottom:12px;padding:10px 12px;border-radius:12px;background:var(--brand-soft);border:1.5px solid var(--brand);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="min-width:0;">
+              <div id="lastSavedTxTitle" style="font-size:12.5px;font-weight:800;color:var(--brand-darker);">✅ Transaksi tersimpan</div>
+              <div id="lastSavedTxSub" style="font-size:11px;font-weight:600;color:var(--brand-dark);"></div>
+            </div>
+            <button type="button" onclick="openLastSavedReceipt()" class="btn btn-brand-soft btn-xs">🧾 Struk / WA</button>
+          </div>
+
+          <div id="cartItemsList" class="list-stack">
+            <div class="empty-state">Keranjang masih kosong. Silakan pilih beras dan tambahkan item.</div>
+          </div>
+
+          <div id="cartCheckoutSection" class="divider-dashed hidden">
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:4px;">
+              <span style="font-weight:800;color:var(--text-soft);">TOTAL BAYAR</span>
+              <span id="cartTotalDisplay" class="big-num brand" style="font-size:28px;">Rp 0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px;">
+              <span style="color:var(--text-muted);font-weight:600;">Estimasi Laba Kotor Transaksi</span>
+              <span id="cartProfitDisplay" style="font-weight:800;color:var(--accent);">Rp 0</span>
+            </div>
+
+            <div class="field">
+              <label class="field-label">Metode Pembayaran</label>
+              <div class="pay-toggle">
+                <button type="button" id="payOptTunai" onclick="setPaymentMethod('tunai')" class="pay-opt active">💵 Tunai (Masuk Laci)</button>
+                <button type="button" id="payOptTransfer" onclick="setPaymentMethod('transfer')" class="pay-opt">📱 Transfer / QRIS</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="customerNameInput">Nama Pembeli / Warung (Opsional)</label>
+              <input type="text" id="customerNameInput" class="input" placeholder="Misal: Bu Siti / Warung Maju" />
+            </div>
+
+            <div id="cashPaymentBox" style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;">
+              <div class="field">
+                <label class="field-label" for="cashReceivedInput">Uang Diterima (Rp)</label>
+                <input type="number" id="cashReceivedInput" oninput="updateChangeDisplay()" class="input" placeholder="Masukkan nominal diterima" />
+              </div>
+              <div class="grid-4" style="margin-bottom:10px;">
+                <button type="button" onclick="setExactCash()" class="btn btn-brand-soft btn-xs">Uang Pas</button>
+                <button type="button" onclick="setCashPreset(50000)" class="btn btn-soft btn-xs">50rb</button>
+                <button type="button" onclick="setCashPreset(100000)" class="btn btn-soft btn-xs">100rb</button>
+                <button type="button" onclick="setCashPreset(200000)" class="btn btn-soft btn-xs">200rb</button>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border);">
+                <span style="font-weight:800;font-size:13px;color:var(--text-soft);">KEMBALIAN</span>
+                <span id="changeDisplay" class="big-num amber" style="font-size:21px;">Rp 0</span>
+              </div>
+            </div>
+
+            <!-- Status & Pengaturan Printer Thermal Otomatis -->
+            <div style="background:var(--surface-alt);border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="min-width:0;flex:1;">
+                  <div id="kasirPrinterStatusText" style="font-size:12px;font-weight:800;color:var(--text-soft);">⚪ Printer Thermal Belum Terinstal</div>
+                  <div id="kasirPrinterStatusSub" style="font-size:11px;font-weight:600;color:var(--text-muted);">Cukup simpan transaksi (tanpa cetak otomatis)</div>
+                </div>
+                <div style="display:flex;gap:5px;flex-shrink:0;">
+                  <button type="button" id="btnConnectBtPrinter" onclick="connectBluetoothThermalPrinter()" class="btn btn-soft btn-xs" title="Hubungkan Printer Thermal Bluetooth">🔗 Bluetooth</button>
+                  <button type="button" onclick="togglePrinterSettings()" class="btn btn-soft btn-xs" title="Pengaturan Printer Thermal">⚙️</button>
+                </div>
+              </div>
+
+              <div id="printerSettingsPanel" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border-strong);display:flex;flex-direction:column;gap:8px;">
+                <div>
+                  <div style="font-size:11.5px;font-weight:800;color:var(--text-soft);margin-bottom:4px;">Ukuran Kertas Printer Thermal:</div>
+                  <div class="grid-3">
+                    <button type="button" id="btnKasirThermal58" onclick="setThermalSize('58mm')" class="btn btn-brand btn-xs">58 mm</button>
+                    <button type="button" id="btnKasirThermal80" onclick="setThermalSize('80mm')" class="btn btn-soft btn-xs">80 mm</button>
+                    <button type="button" id="btnKasirThermal110" onclick="setThermalSize('110mm')" class="btn btn-soft btn-xs">110 mm</button>
+                  </div>
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--text-soft);cursor:pointer;">
+                  <input type="checkbox" id="chkManualAutoPrint" onchange="onToggleManualAutoPrint()" style="width:18px;height:18px;accent-color:var(--brand);" />
+                  <span>Printer thermal sudah terinstal (cetak otomatis lewat browser saat simpan)</span>
+                </label>
+              </div>
+            </div>
+
+            <button id="btnSaveSaleMain" onclick="saveSaleTransaction()" class="btn btn-amber btn-block" style="font-size:16px;min-height:52px;">
+              ✅ SIMPAN TRANSAKSI & CETAK STRUK
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 2: KAS KELUAR HARIAN & SALDO LACI                        -->
+    <!-- ============================================================ -->
+    <section id="view-kas" class="hidden">
+      <div class="stack">
+        <!-- Ringkasan Kas Laci Hari Ini / Tanggal Dipilih -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">💰 Pengelolaan Kas Harian</h2>
+              <p class="card-sub">Catat saldo awal laci & semua uang keluar agar perkiraan laba dan sisa kas akurat</p>
+            </div>
+            <div class="date-nav">
+              <input type="date" id="kasDateInput" onchange="onKasDateChange()" />
+              <button onclick="setKasToday()" class="btn btn-brand-soft btn-xs">Hari Ini</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid kpi-grid-4">
+            <div class="kpi-card">
+              <div class="meta-label">Saldo Awal Laci</div>
+              <div id="kasOpeningDisplay" class="kpi-val">Rp 0</div>
+              <div class="kpi-note">Modal kembalian pagi</div>
+            </div>
+            <div class="kpi-card">
+              <div class="meta-label">Penjualan Tunai</div>
+              <div id="kasSalesCashDisplay" class="kpi-val" style="color:var(--brand);">Rp 0</div>
+              <div id="kasSalesNonCashNote" class="kpi-note">Transfer/QRIS: Rp 0</div>
+            </div>
+            <div class="kpi-card danger">
+              <div class="meta-label">Total Uang Keluar</div>
+              <div id="kasTotalOutDisplay" class="kpi-val" style="color:var(--danger);">Rp 0</div>
+              <div id="kasOutSplitNote" class="kpi-note">Biaya: Rp 0 | Lain: Rp 0</div>
+            </div>
+            <div class="kpi-card brand">
+              <div class="meta-label">Est. Uang di Laci</div>
+              <div id="kasDrawerDisplay" class="kpi-val" style="color:var(--brand-dark);">Rp 0</div>
+              <div class="kpi-note">Awal + Tunai − Keluar</div>
+            </div>
+          </div>
+
+          <!-- Perkiraan Laba Harian Langsung di Tab Kas Keluar -->
+          <div id="kasProfitBanner" style="margin-top:12px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#064e3b 0%,#15803d 100%);color:#fff;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#bbf7d0;">Perkiraan Laba Harian (Penjualan − Modal − Pengeluaran Kas Harian)</div>
+                <div id="kasEstProfitMain" style="font-size:26px;font-weight:800;line-height:1.15;margin-top:2px;">Rp 0</div>
+              </div>
+              <div id="kasEstProfitEq" style="font-size:12.5px;font-weight:700;color:#ecfdf5;background:rgba(255,255,255,0.14);padding:8px 12px;border-radius:10px;">
+                Penjualan Rp 0 − Modal Rp 0 − Kas Keluar Rp 0
+              </div>
+            </div>
+            <div id="kasEstProfitNote" style="font-size:11.5px;color:#fde68a;font-weight:600;margin-top:6px;" class="hidden"></div>
+          </div>
+        </div>
+
+        <div class="grid-split">
+          <!-- Kiri: Saldo Awal + Form Catat Uang Keluar -->
+          <div class="stack">
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">🏦 Saldo Awal Kas Laci</h3>
+                <span id="openingDateBadge" class="badge badge-slate"></span>
+              </div>
+              <div class="input-row">
+                <input type="number" id="openingCashInput" class="input" step="1000" placeholder="Misal: 200000" />
+                <button onclick="saveOpeningCash()" class="btn btn-brand" style="min-width:120px;">Simpan</button>
+              </div>
+              <p class="helper-text">Masukkan uang modal awal di laci setiap pagi agar perhitungan sisa uang fisik harian cocok.</p>
+            </div>
+
+            <div class="card card-accent">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title" style="color:var(--danger);">💸 Catat Uang Keluar Kas Harian</h3>
+                  <p class="card-sub">Pilih kategori biaya operasional atau pengeluaran kas lainnya</p>
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field-label">Kategori Pengeluaran</label>
+                <div id="expenseCategoryGrid" class="cat-grid"></div>
+                <div id="expenseImpactHint" class="helper-text" style="margin-top:6px;font-weight:700;color:var(--brand-dark);"></div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="cashOutAmountInput">Nominal Uang Keluar (Rp)</label>
+                <input type="number" id="cashOutAmountInput" class="input input-lg" step="500" placeholder="0" />
+                <div class="grid-4" style="margin-top:8px;">
+                  <button type="button" onclick="setCashOutPreset(10000)" class="btn btn-soft btn-xs">10rb</button>
+                  <button type="button" onclick="setCashOutPreset(20000)" class="btn btn-soft btn-xs">20rb</button>
+                  <button type="button" onclick="setCashOutPreset(50000)" class="btn btn-soft btn-xs">50rb</button>
+                  <button type="button" onclick="setCashOutPreset(100000)" class="btn btn-soft btn-xs">100rb</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="cashOutNoteInput">Keterangan Pengeluaran</label>
+                <input type="text" id="cashOutNoteInput" class="input" placeholder="Misal: Plastik 1kg & 5kg, bensin, kuli bongkar" />
+              </div>
+
+              <button onclick="saveCashOut()" class="btn btn-danger btn-block">💾 Simpan Uang Keluar</button>
+            </div>
+          </div>
+
+          <!-- Kanan: Daftar Uang Keluar Tanggal Terpilih -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">📋 Daftar Uang Keluar</h3>
+                <p id="kasListSub" class="card-sub">Pengeluaran kas pada tanggal dipilih</p>
+              </div>
+              <span id="kasListCount" class="badge badge-danger">0 item</span>
+            </div>
+            <div id="kasOutListContainer" class="list-stack"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 3: BELI SUPPLIER & STOK BERAS                            -->
+    <!-- ============================================================ -->
+    <section id="view-stok" class="hidden">
+      <div class="grid-split">
+        <!-- Kiri: Form Belanja dari Supplier -->
+        <div class="card card-accent">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" style="color:var(--brand-dark);">🚚 Belanja dari Supplier</h2>
+              <p class="card-sub">Konversi kg → liter otomatis & langsung hitung perkiraan modal per liter</p>
+            </div>
+            <span class="badge badge-brand">Auto kg → L</span>
+          </div>
+
+          <div class="inline-date-row">
+            <label for="buyDateInput">📅 Tanggal Belanja</label>
+            <input type="date" id="buyDateInput" onchange="onFormDateChange('buyDateInput')" />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="buyRiceSelect">Pilih Jenis Beras (Dari Daftar)</label>
+            <select id="buyRiceSelect" onchange="onBuyRiceChange()" class="select"></select>
+          </div>
+
+          <div class="field" style="background:var(--brand-soft);border:1.5px dashed var(--brand);border-radius:12px;padding:10px 12px;">
+            <label class="field-label" for="buyNewRiceNameInput" style="color:var(--brand-darker);">
+              <span>Jenis Beras Baru (Jika Nama Berubah / Belum Ada)</span>
+              <span id="buyNewRiceBadge" class="badge badge-brand hidden">Baru</span>
+            </label>
+            <input type="text" id="buyNewRiceNameInput" oninput="onBuyNewRiceNameInput()" class="input" placeholder="Kosongkan jika pakai daftar di atas, atau ketik nama baru..." />
+            <div id="buyNewRiceHint" class="helper-text" style="color:var(--brand-dark);font-weight:600;">
+              Isi kolom ini bila supplier membawa nama/merek beras baru — otomatis tersimpan ke daftar stok & kasir.
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="buySupplierInput">Nama Supplier / Agen (Opsional)</label>
+            <input type="text" id="buySupplierInput" class="input" placeholder="Misal: Agen Beras Makmur" />
+          </div>
+
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div>
+              <label class="field-label" for="buyBagsInput">Jumlah Karung</label>
+              <input type="number" id="buyBagsInput" min="1" step="1" value="1" oninput="updateBuyCalc()" class="input input-lg" />
+            </div>
+            <div>
+              <label class="field-label" for="buyKgPerBagInput">
+                <span>Berat / Karung (kg)</span>
+                <span id="buyAutoLiterBadge" class="badge badge-amber">31,25 L</span>
+              </label>
+              <input type="number" id="buyKgPerBagInput" min="1" step="0.5" value="25" oninput="onBuyKgChange()" class="input input-lg input-amber" />
+            </div>
+          </div>
+
+          <div class="grid-4" style="margin-bottom:12px;">
+            <button type="button" onclick="setBuyKgPreset(5)" class="btn btn-soft btn-xs">5 kg</button>
+            <button type="button" onclick="setBuyKgPreset(10)" class="btn btn-soft btn-xs">10 kg</button>
+            <button type="button" onclick="setBuyKgPreset(25)" class="btn btn-amber-soft btn-xs">25 kg</button>
+            <button type="button" onclick="setBuyKgPreset(50)" class="btn btn-soft btn-xs">50 kg</button>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div>
+              <label class="field-label" for="buyLitersPerKgInput">
+                <span>Rasio Otomatis (L/kg)</span>
+                <span style="font-size:11px;color:var(--text-muted);">1L ≈ 0,8kg</span>
+              </label>
+              <input type="number" id="buyLitersPerKgInput" min="0.5" max="2" step="0.01" value="1.25" oninput="onBuyKgChange()" class="input" />
+            </div>
+            <div>
+              <label class="field-label" for="buyConvInput">
+                <span>Liter / Karung</span>
+                <span class="badge badge-brand">Otomatis</span>
+              </label>
+              <input type="number" id="buyConvInput" min="1" step="0.25" value="31.25" oninput="onBuyManualLiterChange()" class="input" style="background:var(--brand-soft);border-color:var(--brand);color:var(--brand-darker);" />
+            </div>
+          </div>
+
+          <!-- Total Konversi Otomatis untuk Seluruh Karung yang Dibeli -->
+          <div style="background:var(--accent-soft);border:1.5px solid #f59e0b;border-radius:12px;padding:10px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div class="meta-label" style="color:#92400e;">Total Konversi Otomatis (kg → Liter)</div>
+              <div id="buyTotalConvFormula" style="font-size:12px;font-weight:700;color:#78350f;">1 karung × 25 kg = 25 kg</div>
+            </div>
+            <div id="buyTotalConvLiters" style="font-size:20px;font-weight:800;color:#b45309;">31.25 Liter</div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div>
+              <label class="field-label" for="buyPriceBagInput">Harga Beli / Karung (Rp)</label>
+              <input type="number" id="buyPriceBagInput" step="500" placeholder="Contoh: 325000" oninput="onBuyPriceBagChange()" class="input" />
+            </div>
+            <div>
+              <label class="field-label" for="buyPriceKgInput">Atau Harga Beli / kg (Rp)</label>
+              <input type="number" id="buyPriceKgInput" step="100" placeholder="Contoh: 13000" oninput="onBuyPriceKgChange()" class="input" />
+            </div>
+          </div>
+
+          <div class="highlight-box brand" style="margin-bottom:14px;">
+            <div class="meta-label" style="color:var(--brand-dark);">Perkiraan Harga Modal per Liter (Otomatis)</div>
+            <div id="calcCostPerLiter" class="big-num brand" style="font-size:30px;">Rp 0</div>
+            <div id="calcCostFormula" style="font-size:12px;font-weight:700;color:var(--brand-dark);">25 kg × 1,25 = 31,25 Liter</div>
+            <div id="calcCostPerKgInfo" style="font-size:12px;font-weight:700;color:var(--text-soft);">Modal per kg: Rp 0/kg</div>
+            <div id="calcTotalBuy" style="font-size:12.5px;font-weight:800;color:var(--text);margin-top:2px;">Total Belanja: Rp 0</div>
+          </div>
+
+          <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:12px;">
+            <label class="field-label" for="buySellBagInput" style="font-size:12.5px;">
+              <span>Harga Jual Grosir / Karung (Rp)</span>
+              <span id="calcProfitBag" style="color:var(--brand);">Laba: Rp 0/Krg</span>
+            </label>
+            <input type="number" id="buySellBagInput" step="1000" oninput="updateBuyCalc()" class="input" placeholder="Contoh: 350000" />
+            <div class="helper-text">Harga jual eceran per liter diatur per kotak tipe harga di bawah (karena beras eceran dapat di-mix).</div>
+          </div>
+
+          <label class="check-card" style="margin-bottom:14px;">
+            <input type="checkbox" id="buyPaidFromCash" />
+            <div>
+              <div style="font-size:13px;font-weight:800;color:#075985;">Bayar memakai Uang Kas Laci Hari Ini</div>
+              <div style="font-size:11.5px;color:#0c4a6e;">Jika dicentang, otomatis dicatat ke Uang Keluar Kas (kategori Belanja Stok — mengurangi kas laci tanpa menggandakan HPP).</div>
+            </div>
+          </label>
+
+          <button onclick="savePurchase()" class="btn btn-brand btn-block">💾 Simpan Pembelian (Tambah Karung Utuh)</button>
+        </div>
+
+        <!-- Kanan: Buka Karung & Mix ke Kotak Eceran + Daftar Kotak Eceran + Daftar Karungan -->
+        <div class="stack">
+          <!-- FITUR BUKA KARUNG & MIX KE KOTAK TIPE HARGA ECERAN -->
+          <div class="card" style="border:2px solid #f59e0b;background:linear-gradient(180deg, #fffbeb 0%, #ffffff 28%);">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" style="color:#92400e;">✂️ Buka Karung & Mix ke Kotak Eceran</h3>
+                <p class="card-sub">Buka karung jenis beras apapun lalu tuang/mix ke kotak tipe harga per liter</p>
+              </div>
+              <span id="openBagTotalTypesBadge" class="badge badge-amber">0 Jenis</span>
+            </div>
+
+            <div class="inline-date-row">
+              <label for="openBagDateInput">📅 Tanggal Buka Karung</label>
+              <input type="date" id="openBagDateInput" onchange="onFormDateChange('openBagDateInput')" />
+            </div>
+
+            <!-- LANGKAH 1: PILIH KOTAK TIPE HARGA TUJUAN -->
+            <div class="field" style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:12px;padding:10px 12px;">
+              <label class="field-label" for="openBagTierSelect" style="color:#92400e;">
+                <span>1. Tuang / Mix ke Kotak Harga Eceran</span>
+                <span class="badge badge-amber">Tujuan</span>
+              </label>
+              <select id="openBagTierSelect" onchange="updateOpenBagPreview(); renderOpenBagBoard()" class="select"></select>
+              <div id="openBagTierStatus" class="helper-text" style="color:#78350f;font-weight:700;">Kotak: -</div>
+            </div>
+
+            <!-- LANGKAH 2: PAPAN CEPAT SEMUA JENIS BERAS KARUNGAN -->
+            <div style="margin-bottom:14px;">
+              <label class="field-label" style="margin-bottom:6px;">
+                <span>2. Pilih Karung yang Dibuka (Klik "Buka 1 Krg" untuk Mix Cepat)</span>
+              </label>
+              <input type="text" id="openBagSearchInput" oninput="renderOpenBagBoard()" class="input" style="min-height:38px;font-size:13.5px;margin-bottom:8px;" placeholder="🔍 Cari jenis beras karungan di gudang..." />
+              <div id="openBagAllRiceGrid" class="list-stack" style="max-height:240px;overflow-y:auto;padding-right:2px;"></div>
+            </div>
+
+            <!-- FORM BUKA BANYAK KARUNG / DENGAN CATATAN -->
+            <div style="padding-top:12px;border-top:1.5px dashed #fcd34d;">
+              <div class="field">
+                <label class="field-label" for="openBagRiceSelect">
+                  <span>Buka Banyak Karung (Pilih Jenis Beras)</span>
+                </label>
+                <select id="openBagRiceSelect" onchange="updateOpenBagPreview(); renderOpenBagBoard()" class="select"></select>
+              </div>
+
+              <div class="grid-2" style="margin-bottom:10px;">
+                <div>
+                  <label class="field-label" for="openBagQtyInput">Jumlah Karung Dibuka</label>
+                  <input type="number" id="openBagQtyInput" min="1" step="1" value="1" oninput="updateOpenBagPreview()" class="input input-lg input-amber" />
+                </div>
+                <div>
+                  <label class="field-label">Tombol Cepat</label>
+                  <div class="grid-3" style="height:46px;">
+                    <button type="button" onclick="setOpenBagQty(1)" class="btn btn-amber-soft btn-sm">1 Krg</button>
+                    <button type="button" onclick="setOpenBagQty(2)" class="btn btn-amber-soft btn-sm">2 Krg</button>
+                    <button type="button" onclick="setOpenBagQty(3)" class="btn btn-amber-soft btn-sm">3 Krg</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Preview Perubahan Karung Utuh -> Kotak Harga Mix -->
+              <div class="grid-2" style="margin-bottom:10px;">
+                <div style="background:var(--surface);border:1.5px solid var(--border-strong);border-radius:12px;padding:10px;">
+                  <div class="meta-label">Stok Karung Utuh</div>
+                  <div id="openBagPreviewBags" style="font-size:14.5px;font-weight:800;color:var(--danger);margin-top:3px;">0 → 0 Krg</div>
+                  <div id="openBagPreviewBagsDelta" style="font-size:11px;font-weight:700;color:var(--text-muted);">-1 Karung</div>
+                </div>
+                <div style="background:var(--brand-soft);border:1.5px solid var(--brand);border-radius:12px;padding:10px;">
+                  <div class="meta-label" style="color:var(--brand-dark);">Isi Kotak Eceran</div>
+                  <div id="openBagPreviewLiters" style="font-size:14.5px;font-weight:800;color:var(--brand-dark);margin-top:3px;">0 → 0 L</div>
+                  <div id="openBagPreviewLitersDelta" style="font-size:11px;font-weight:700;color:var(--brand);">+0 L • Modal Mix: Rp 0/L</div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="openBagNoteInput">Catatan Mix (Opsional)</label>
+                <input type="text" id="openBagNoteInput" class="input" placeholder="Misal: Mix 1 Setra + 1 Pandan Wangi" />
+              </div>
+
+              <button id="btnExecuteOpenBag" onclick="executeOpenBag()" class="btn btn-amber btn-block">✂️ Buka Karung & Tuang ke Kotak Harga</button>
+            </div>
+          </div>
+
+          <!-- RINGKASAN 3 KARTU NILAI STOK HARGA BELI + KOTAK TIPE HARGA ECERAN -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">🏷️ Kotak Beras Eceran (Tipe Harga / Liter)</h3>
+                <p id="retailTierValSub" class="card-sub">Hasil mix beras — atur tipe harga jual per liter di warung</p>
+              </div>
+              <button onclick="openTierModal()" class="btn btn-amber-soft btn-sm">+ Tipe Harga</button>
+            </div>
+
+            <div class="kpi-grid kpi-grid-3" style="margin-bottom:14px;">
+              <div class="kpi-card">
+                <div class="meta-label">Stok Karungan</div>
+                <div id="stokSumBags" class="kpi-val" style="color:var(--brand-dark);font-size:16px;">0 Karung</div>
+                <div id="stokSumBagsVal" class="kpi-note" style="font-weight:800;color:var(--text);">Nilai: Rp 0</div>
+              </div>
+              <div class="kpi-card amber">
+                <div class="meta-label" style="color:#92400e;">Stok Kotak Eceran</div>
+                <div id="stokSumLiters" class="kpi-val" style="color:#b45309;font-size:16px;">0 Liter</div>
+                <div id="stokSumRetailVal" class="kpi-note" style="font-weight:800;color:#78350f;">Nilai: Rp 0</div>
+              </div>
+              <div class="kpi-card brand">
+                <div class="meta-label" style="color:var(--brand-dark);">Total Perkiraan Nilai Stok</div>
+                <div id="stokSumTotalVal" class="kpi-val" style="color:var(--brand);font-size:17px;">Rp 0</div>
+                <div class="kpi-note">Karungan (Beli) + Eceran (Jual)</div>
+              </div>
+            </div>
+
+            <div id="retailTierListContainer" class="list-stack"></div>
+          </div>
+
+          <!-- DAFTAR STOK KARUNGAN PER JENIS BERAS -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">📦 Stok Karungan Utuh (Per Jenis Beras)</h3>
+                <p id="stockValuationSub" class="card-sub">Stok gudang untuk jual karungan atau dibuka ke kotak eceran</p>
+              </div>
+              <button onclick="openRiceModal()" class="btn btn-brand-soft btn-sm">+ Jenis Baru</button>
+            </div>
+
+            <div id="riceListContainer" class="list-stack"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 4: REKAPITULASI HARIAN & PERKIRAAN LABA                  -->
+    <!-- ============================================================ -->
+    <section id="view-laporan" class="hidden">
+      <div class="stack">
+
+        <!-- Bar Kontrol Periode & Tanggal -->
+        <div class="card no-print">
+          <div class="period-bar">
+            <div class="seg-group" style="flex-wrap:wrap;">
+              <button id="repModeDaily" onclick="setReportMode('daily')" class="seg-btn active">Per Hari</button>
+              <button id="repModeRange" onclick="setReportMode('range')" class="seg-btn">Rentang</button>
+              <button id="repMode7d" onclick="setReportMode('7days')" class="seg-btn">7 Hari</button>
+              <button id="repModeMonth" onclick="setReportMode('month')" class="seg-btn">Bulan Ini</button>
+              <button id="repModeAll" onclick="setReportMode('all')" class="seg-btn">Semua</button>
+            </div>
+
+            <div id="dailyDateNavWrap" class="date-nav" style="width:100%;justify-content:space-between;">
+              <button onclick="shiftReportDate(-1)" class="btn btn-soft btn-xs">◀ Kemarin</button>
+              <input type="date" id="reportDateInput" onchange="onReportDateChange()" style="flex:1;" />
+              <button onclick="shiftReportDate(1)" class="btn btn-soft btn-xs">Besok ▶</button>
+              <button onclick="setReportToday()" class="btn btn-brand-soft btn-xs">Hari Ini</button>
+            </div>
+
+            <div id="rangeDateNavWrap" class="grid-2 hidden" style="width:100%;">
+              <div>
+                <label class="field-label" for="reportStartDate" style="font-size:11px;margin-bottom:3px;">Dari Tanggal</label>
+                <input type="date" id="reportStartDate" onchange="onReportRangeChange()" class="input" style="min-height:38px;font-size:13px;padding:6px 8px;" />
+              </div>
+              <div>
+                <label class="field-label" for="reportEndDate" style="font-size:11px;margin-bottom:3px;">Sampai Tanggal</label>
+                <input type="date" id="reportEndDate" onchange="onReportRangeChange()" class="input" style="min-height:38px;font-size:13px;padding:6px 8px;" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HERO CARD: PERKIRAAN LABA HARIAN & RUMUS TRANSPARAN -->
+        <div id="profitHeroCard" class="profit-hero">
+          <div class="profit-hero-top">
+            <div>
+              <div id="repPeriodLabel" style="font-size:12px;font-weight:700;color:#bbf7d0;text-transform:uppercase;letter-spacing:0.04em;">
+                Rekap Harian — Hari Ini
+              </div>
+              <div id="repProfitTitle" style="font-size:14px;font-weight:800;margin-top:2px;">PERKIRAAN LABA HARIAN</div>
+              <div id="repEstNetProfit" class="profit-hero-amount">Rp 0</div>
+              <div id="repProfitMarginText" style="font-size:12.5px;color:#d1fae5;font-weight:700;">
+                Penjualan Rp 0 − Modal Rp 0 − Pengeluaran Kas Harian Rp 0 = Rp 0 • Margin 0%
+              </div>
+              <div id="repProfitExtraNote" class="hidden" style="font-size:11.5px;color:#fde68a;font-weight:600;margin-top:4px;"></div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;" class="no-print">
+              <button onclick="shareDailyRecapWA()" class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.3);">📲 Kirim WA</button>
+              <button onclick="window.print()" class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.3);">🖨️ Cetak</button>
+            </div>
+          </div>
+
+          <div class="profit-formula">
+            <div class="formula-step">
+              <div class="formula-step-label">1. Penjualan</div>
+              <div id="repOmzet" class="formula-step-val">Rp 0</div>
+            </div>
+            <div class="formula-step">
+              <div class="formula-step-label">2. − Modal Beras</div>
+              <div id="repModal" class="formula-step-val">Rp 0</div>
+            </div>
+            <div class="formula-step">
+              <div class="formula-step-label">3. − Pengeluaran Kas Harian</div>
+              <div id="repOpExpense" class="formula-step-val" style="color:#fecaca;">Rp 0</div>
+            </div>
+            <div class="formula-step" style="background:rgba(255,255,255,0.22);border:1px solid rgba(255,255,255,0.3);">
+              <div class="formula-step-label" style="color:#fef08a;">4. = Perkiraan Laba</div>
+              <div id="repGrossProfit" class="formula-step-val" style="color:#fef08a;">Rp 0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI AKTIVITAS TRANSAKSI & KAS LACI -->
+        <div class="kpi-grid kpi-grid-4">
+          <div class="kpi-card">
+            <div class="meta-label">Aktivitas Penjualan</div>
+            <div id="repTxCount" class="kpi-val">0 Trx</div>
+            <div id="repPaymentSplit" class="kpi-note">Tunai Rp 0 | Non-Tunai Rp 0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="meta-label">Volume Terjual</div>
+            <div id="repVolumeSplit" class="kpi-val" style="font-size:16px;">0 L & 0 Krg</div>
+            <div id="repVolumeOmzet" class="kpi-note">Ecer Rp 0 | Karung Rp 0</div>
+          </div>
+          <div class="kpi-card danger">
+            <div class="meta-label">Total Uang Keluar Kas</div>
+            <div id="repAllCashOut" class="kpi-val" style="color:var(--danger);">Rp 0</div>
+            <div id="repCashOutDetail" class="kpi-note">Biaya: Rp 0 | Stok/Setor: Rp 0</div>
+          </div>
+          <div class="kpi-card amber">
+            <div class="meta-label">Est. Uang Laci / Arus Kas</div>
+            <div id="repDrawerCash" class="kpi-val" style="color:#92400e;">Rp 0</div>
+            <div id="repDrawerNote" class="kpi-note">Awal Rp 0 + Tunai − Keluar</div>
+          </div>
+        </div>
+
+        <!-- POSISI STOK BERAS HARIAN (KARUNGAN & ECERAN + PERKIRAAN NILAI HARGA BELI) -->
+        <div class="card card-accent">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title" style="color:var(--brand-dark);">📦 Posisi Stok Beras & Perkiraan Nilai Stok Harian</h3>
+              <p id="repStockSubtitle" class="card-sub">Berdasarkan harga beli (modal karungan & modal eceran per liter)</p>
+            </div>
+            <span id="repStockDateBadge" class="badge badge-brand">Hari Ini</span>
+          </div>
+
+          <div class="kpi-grid kpi-grid-3" style="margin-bottom:14px;">
+            <div class="kpi-card">
+              <div class="meta-label">Stok Bentuk Karungan</div>
+              <div id="repStockBagsQty" class="kpi-val" style="color:var(--brand-dark);">0 Karung</div>
+              <div id="repStockBagsVal" class="kpi-note" style="font-weight:800;color:var(--text);">Perkiraan Nilai: Rp 0</div>
+            </div>
+            <div class="kpi-card amber">
+              <div class="meta-label" style="color:#92400e;">Stok Bentuk Eceran (Kotak)</div>
+              <div id="repStockLitersQty" class="kpi-val" style="color:#b45309;">0 Liter</div>
+              <div id="repStockLitersVal" class="kpi-note" style="font-weight:800;color:#78350f;">Perkiraan Nilai: Rp 0</div>
+            </div>
+            <div class="kpi-card brand">
+              <div class="meta-label" style="color:var(--brand-dark);">Total Perkiraan Nilai Stok</div>
+              <div id="repStockTotalVal" class="kpi-val" style="color:var(--brand);font-size:21px;">Rp 0</div>
+              <div class="kpi-note">Karungan (Beli) + Eceran (Jual)</div>
+            </div>
+          </div>
+
+          <div style="font-size:12px;font-weight:800;color:var(--brand-dark);margin-bottom:6px;">1. Stok Karungan Utuh (Harga Beli)</div>
+          <div class="table-wrap" style="margin-bottom:14px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Jenis Beras</th>
+                  <th class="num-right">Karung</th>
+                  <th class="num-right">Beli/Krg</th>
+                  <th class="num-right">Nilai Beli</th>
+                </tr>
+              </thead>
+              <tbody id="dailyStockBagsBody"></tbody>
+              <tfoot id="dailyStockBagsFoot"></tfoot>
+            </table>
+          </div>
+
+          <div style="font-size:12px;font-weight:800;color:#92400e;margin-bottom:6px;">2. Stok Kotak Eceran (Berdasarkan Harga Jual)</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tipe Harga Eceran</th>
+                  <th class="num-right">Kotak (L)</th>
+                  <th class="num-right">Harga Jual/L</th>
+                  <th class="num-right">Nilai Jual</th>
+                </tr>
+              </thead>
+              <tbody id="dailyStockRetailBody"></tbody>
+              <tfoot id="dailyStockRetailFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- GRAFIK TREN 7 HARI + REKAP PER JENIS BERAS -->
+        <div class="grid-split">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">📈 Tren 7 Hari Terakhir</h3>
+                <p class="card-sub">Perbandingan Omzet, Biaya Kas Keluar, dan Perkiraan Laba Bersih</p>
+              </div>
+            </div>
+            <div class="chart-legend">
+              <span><i class="legend-dot" style="background:#15803d;"></i>Omzet</span>
+              <span><i class="legend-dot" style="background:#dc2626;"></i>Biaya Kas Keluar</span>
+              <span><i class="legend-dot" style="background:#d97706;"></i>Perkiraan Laba</span>
+            </div>
+            <div id="weeklyChartBox" class="chart-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">🌾 Rekap Penjualan Per Jenis Beras</h3>
+                <p class="card-sub">Volume terjual & kontribusi laba per jenis beras</p>
+              </div>
+            </div>
+            <div id="riceBreakdownContainer"></div>
+          </div>
+        </div>
+
+        <!-- TABEL REKAPITULASI HARIAN (SEMUA HARI AKTIF) -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">📅 Rekapitulasi Aktivitas Harian (Per Tanggal)</h3>
+              <p class="card-sub">Klik baris tanggal manapun untuk melihat rincian lengkap hari tersebut</p>
+            </div>
+            <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button onclick="exportDailyRecapCSV()" class="btn btn-brand-soft btn-xs">⬇️ Export CSV</button>
+              <button onclick="exportBackupJSON()" class="btn btn-soft btn-xs">💾 Backup JSON</button>
+              <button onclick="triggerImportJSON()" class="btn btn-soft btn-xs">📂 Restore</button>
+              <input type="file" id="importJsonFile" accept=".json" class="hidden" onchange="handleImportJSON(event)" />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th class="num-right">Trx</th>
+                  <th class="num-right">Penjualan</th>
+                  <th class="num-right">Modal</th>
+                  <th class="num-right">Pengeluaran Kas</th>
+                  <th class="num-right">Perkiraan Laba Harian</th>
+                  <th class="num-right">Stok & Nilai Stok</th>
+                </tr>
+              </thead>
+              <tbody id="dailyRecapTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- RIWAYAT DETAIL AKTIVITAS -->
+        <div class="card">
+          <div class="card-header">
+            <div class="seg-group" style="flex-wrap:wrap;">
+              <button id="subTabSales" onclick="setHistorySubTab('sales')" class="seg-btn active">Penjualan</button>
+              <button id="subTabCashOuts" onclick="setHistorySubTab('cashouts')" class="seg-btn">Kas Keluar</button>
+              <button id="subTabBagOpens" onclick="setHistorySubTab('bagopens')" class="seg-btn">Buka Karung</button>
+              <button id="subTabPurchases" onclick="setHistorySubTab('purchases')" class="seg-btn">Beli Supplier</button>
+            </div>
+            <span id="historyCountBadge" class="badge badge-slate">0 data</span>
+          </div>
+          <div id="historyListContainer" class="list-stack"></div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MOBILE BOTTOM NAV ==================== -->
+  <nav class="bottom-nav">
+    <div class="bottom-nav-inner">
+      <button onclick="switchTab('kasir')" id="bnav-kasir" class="bnav-btn active">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+        <span>Kasir</span>
+      </button>
+      <button onclick="switchTab('kas')" id="bnav-kas" class="bnav-btn">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+        <span>Kas Keluar</span>
+      </button>
+      <button onclick="switchTab('stok')" id="bnav-stok" class="bnav-btn">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        <span>Beli & Stok</span>
+      </button>
+      <button onclick="switchTab('laporan')" id="bnav-laporan" class="bnav-btn">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <span>Rekap & Laba</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL TAMBAH / EDIT JENIS BERAS ==================== -->
+  <div id="riceModal" class="modal-backdrop hidden">
+    <div class="modal-panel">
+      <div class="card-header">
+        <h3 id="riceModalTitle" class="card-title" style="color:var(--brand-dark);">Tambah Jenis Beras</h3>
+        <button onclick="closeRiceModal()" class="btn btn-soft btn-xs">&times;</button>
+      </div>
+      <input type="hidden" id="editRiceId" />
+      <div class="field">
+        <label class="field-label" for="mRiceName">Nama Jenis Beras</label>
+        <input type="text" id="mRiceName" class="input" placeholder="Contoh: Pandan Wangi" />
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label class="field-label" for="mRiceKg">Berat / Karung (kg)</label>
+          <input type="number" id="mRiceKg" step="0.5" value="25" oninput="onModalKgOrRatioChange()" class="input input-amber" />
+        </div>
+        <div>
+          <label class="field-label" for="mRiceRatio">Rasio (Liter/kg)</label>
+          <input type="number" id="mRiceRatio" step="0.01" value="1.25" oninput="onModalKgOrRatioChange()" class="input" />
+        </div>
+      </div>
+      <div class="grid-4" style="margin-bottom:10px;">
+        <button type="button" onclick="setModalKgPreset(5)" class="btn btn-soft btn-xs">5 kg</button>
+        <button type="button" onclick="setModalKgPreset(10)" class="btn btn-soft btn-xs">10 kg</button>
+        <button type="button" onclick="setModalKgPreset(25)" class="btn btn-amber-soft btn-xs">25 kg</button>
+        <button type="button" onclick="setModalKgPreset(50)" class="btn btn-soft btn-xs">50 kg</button>
+      </div>
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div>
+          <label class="field-label" for="mRiceConv">
+            <span>Konversi (Liter)</span>
+            <span class="badge badge-brand">Auto</span>
+          </label>
+          <input type="number" id="mRiceConv" step="0.25" value="31.25" oninput="onModalManualLiterChange()" class="input" style="background:var(--brand-soft);border-color:var(--brand);" />
+        </div>
+        <div>
+          <label class="field-label" for="mRiceCostBag">Modal / Karung (Rp)</label>
+          <input type="number" id="mRiceCostBag" step="500" placeholder="325000" oninput="updateRiceModalPreview()" class="input" />
+        </div>
+      </div>
+
+      <!-- Preview Otomatis Modal per Liter di dalam Modal -->
+      <div class="highlight-box brand" style="margin-bottom:12px;padding:10px 12px;">
+        <div class="meta-label" style="color:var(--brand-dark);">Perkiraan Harga Modal per Liter</div>
+        <div id="mCalcCostPerLiter" class="big-num brand" style="font-size:24px;">Rp 0</div>
+        <div id="mCalcFormula" style="font-size:11.5px;font-weight:700;color:var(--brand-dark);">25 kg × 1,25 = 31,25 Liter</div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div>
+          <label class="field-label" for="mRiceSellBag">
+            <span>Jual / Karung (Rp)</span>
+            <span id="mProfitBag" style="font-size:11px;color:var(--brand);"></span>
+          </label>
+          <input type="number" id="mRiceSellBag" step="1000" placeholder="350000" oninput="updateRiceModalPreview()" class="input" />
+        </div>
+        <div>
+          <label class="field-label" for="mRiceStockBags">Stok Karung Utuh</label>
+          <input type="number" id="mRiceStockBags" step="1" value="0" class="input" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <button onclick="closeRiceModal()" class="btn btn-soft">Batal</button>
+        <button onclick="saveRiceType()" class="btn btn-brand">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL TAMBAH / EDIT TIPE HARGA ECERAN ==================== -->
+  <div id="tierModal" class="modal-backdrop hidden">
+    <div class="modal-panel">
+      <div class="card-header">
+        <h3 id="tierModalTitle" class="card-title" style="color:#92400e;">Tambah Tipe Harga Eceran</h3>
+        <button onclick="closeTierModal()" class="btn btn-soft btn-xs">&times;</button>
+      </div>
+      <input type="hidden" id="editTierId" />
+      <div class="field">
+        <label class="field-label" for="mTierName">Nama / Label Kotak Eceran</label>
+        <input type="text" id="mTierName" class="input" placeholder="Misal: Eceran Super (Rp 13.500)" />
+      </div>
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div>
+          <label class="field-label" for="mTierPrice">Harga Jual / Liter (Rp)</label>
+          <input type="number" id="mTierPrice" step="100" placeholder="13500" oninput="updateTierModalPreview()" class="input input-amber" />
+        </div>
+        <div>
+          <label class="field-label" for="mTierCost">Modal Mix / Liter (Rp)</label>
+          <input type="number" id="mTierCost" step="100" placeholder="11000" oninput="updateTierModalPreview()" class="input" />
+        </div>
+      </div>
+      <div class="highlight-box" style="margin-bottom:12px;">
+        <div>
+          <div class="meta-label">Estimasi Laba / Liter</div>
+          <div id="mTierProfitPreview" class="big-num brand" style="font-size:20px;">Rp 0/L</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="meta-label">Nilai Stok (Harga Jual)</div>
+          <div id="mTierStockValPreview" class="big-num amber" style="font-size:17px;">Rp 0</div>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="mTierStockLiters">Stok Kotak Saat Ini (Liter)</label>
+        <input type="number" id="mTierStockLiters" step="0.25" value="0" oninput="updateTierModalPreview()" class="input" />
+      </div>
+      <div class="field" style="margin-bottom:16px;">
+        <label class="field-label" for="mTierMixNotes">Catatan Campuran / Mix (Opsional)</label>
+        <input type="text" id="mTierMixNotes" class="input" placeholder="Misal: Mix Setra Ramos + Pandan Wangi" />
+      </div>
+      <div class="grid-2">
+        <button onclick="closeTierModal()" class="btn btn-soft">Batal</button>
+        <button onclick="saveRetailTier()" class="btn btn-amber">Simpan Tipe Harga</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL STRUK TRANSAKSI (3 UKURAN THERMAL) ==================== -->
+  <div id="receiptModal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="max-width:460px;">
+      <div style="text-align:center;">
+        <div style="font-size:34px;">🧾</div>
+        <h3 style="margin:2px 0 2px;font-size:18px;font-weight:800;color:var(--brand-dark);">DUTA BERAS SRIKANDI</h3>
+        <div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Pajagan Girang, Ciepteui. Kec. Kabandungan</div>
+      </div>
+
+      <!-- Pilihan 3 Ukuran Printer Thermal -->
+      <div class="grid-3" style="margin-top:12px;">
+        <button type="button" id="btnThermal58" onclick="setThermalSize('58mm')" class="btn btn-brand-soft btn-xs" style="flex-direction:column;min-height:52px;gap:1px;padding:6px 4px;">
+          <span style="font-size:13px;font-weight:800;">58 mm</span>
+          <span style="font-size:10px;opacity:0.85;">Mini / HP (32)</span>
+        </button>
+        <button type="button" id="btnThermal80" onclick="setThermalSize('80mm')" class="btn btn-soft btn-xs" style="flex-direction:column;min-height:52px;gap:1px;padding:6px 4px;">
+          <span style="font-size:13px;font-weight:800;">80 mm</span>
+          <span style="font-size:10px;opacity:0.85;">Standar (42)</span>
+        </button>
+        <button type="button" id="btnThermal110" onclick="setThermalSize('110mm')" class="btn btn-soft btn-xs" style="flex-direction:column;min-height:52px;gap:1px;padding:6px 4px;">
+          <span style="font-size:13px;font-weight:800;">110 mm</span>
+          <span style="font-size:10px;opacity:0.85;">Lebar / Nota (56)</span>
+        </button>
+      </div>
+
+      <div id="receiptPaperWrap" style="margin:10px 0;background:#e2e8f0;padding:10px;border-radius:12px;overflow-x:auto;">
+        <pre id="receiptPreviewText" class="receipt-pre" style="margin:0 auto;background:#fff;border:1px dashed #94a3b8;color:#000;box-shadow:0 2px 8px rgba(0,0,0,0.08);"></pre>
+      </div>
+
+      <div class="stack" style="gap:8px;">
+        <button id="btnPrintThermalNow" onclick="printReceiptOnly()" class="btn btn-amber btn-block">🖨️ Cetak Printer Thermal (58 mm)</button>
+        <div class="grid-2">
+          <button onclick="shareReceiptWA()" class="btn btn-wa">📲 Kirim WA</button>
+          <button onclick="copyReceiptText()" class="btn btn-soft">📋 Salin Teks</button>
+        </div>
+        <button onclick="closeReceiptModal()" class="btn btn-brand btn-block">Tutup & Transaksi Baru</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js?v=14"></script>
+</body>
+</html>

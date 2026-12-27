@@ -1,0 +1,88 @@
+# DUTA BERAS SRIKANDI — Aplikasi Kasir, Stok Beras & Rekap Laba Harian
+
+Aplikasi web **mobile-first** khusus layar HP (hijau zamrud `#15803d` & aksen emas hangat `#d97706`, kontras tinggi, tombol besar ramah jempol) untuk warung **DUTA BERAS SRIKANDI** (`Pajagan Girang, Ciepteui. Kec. Kabandungan`).
+
+Tersedia dalam **2 mode lengkap**:
+1. **Versi Satu File Offline (`DUTA-BERAS-SRIKANDI.html`)** — langsung buka di browser HP/PC tanpa instalasi; seluruh data otomatis tersimpan di `localStorage`.
+2. **Versi Server Lokal (`server.js` + `public/` + `data/database.json`)** — dijalankan dengan `Jalankan-Aplikasi.bat` atau `npm start` di `http://localhost:3000` (juga mendukung deteksi & cetak langsung printer thermal Windows).
+
+---
+
+## Ringkasan Rumus & Pengaturan Bisnis
+
+### 1. Konversi Otomatis `kg → Liter` & Harga Modal per Liter
+- Default konversi: **1 kg = 1,25 Liter** (contoh: 1 karung `25 kg` = `31,25 Liter`, dapat disesuaikan per jenis beras).
+- **Total Konversi Pembelian Supplier:**
+  - `Total Kg = Jumlah Karung × Kg per Karung`
+  - `Total Liter = Total Kg × Liter per Kg`
+- **Perkiraan Harga Modal per Liter (Otomatis):**
+  - `Modal per Liter = Harga Beli per Karung ÷ Liter per Karung`
+- Mendukung kolom **Jenis Beras Baru** pada form belanja supplier jika nama beras dari supplier berubah/baru.
+
+### 2. Penjualan Kasir (Eceran vs Karungan)
+- **Satuan penjualan terkecil:** bilangan bulat minimal **1** (`1L, 2L, 3L, 4L, ...` atau `1 karung, 2 karung, ...`) — tidak menerima pecahan.
+- **Penjualan Eceran (per Liter):** mengikuti **7 tipe harga eceran** (hasil mix jenis beras), bukan per merek karung:
+  - `Rp 12.000/L`, `Rp 12.500/L`, `Rp 13.000/L`, `Rp 13.500/L`, `Rp 14.000/L`, `Rp 15.000/L`, `Rp 22.000/L`
+- **Penjualan Karungan (per Karung):** tetap mengikuti **jenis beras per karung** (mis. Pandan Wangi, Setra Ramos / IR64, Rojo Lele, Beras Pulen Super, dst.).
+
+### 3. Fitur Buka Karung & Mix ke Kotak Eceran
+- Berlaku untuk semua jenis stok beras karungan di warung.
+- Membuka `N` karung mengurangi stok karungan utuh (`stockBags`) dan menambah stok literan (`stockLiters`) ke kotak harga eceran tujuan.
+- **Modal rata-rata tertimbang per liter (HPP mix):**
+  - `avgCostPerLiter baru = ((Stok Lama × Modal Lama) + (Liter Masuk × Modal Beras Karung)) ÷ (Stok Lama + Liter Masuk)`
+
+### 4. Perkiraan Nilai Stok Harian
+Tersimpan otomatis per tanggal (`dailyStockSnapshots[YYYY-MM-DD]`):
+- **Stok Karungan Utuh (berdasarkan Harga Beli):** `stockBags × costPerBag`
+- **Stok Kotak Eceran (berdasarkan Harga Jual):** `stockLiters × pricePerLiter`
+- **Total Nilai Stok:** `Nilai Stok Karungan (Harga Beli) + Nilai Stok Eceran (Harga Jual)`
+
+### 5. Perkiraan Laba Harian & Kas Keluar
+- **Perkiraan Laba Harian:**
+  - `Laba Harian = Total Penjualan − Total Modal (HPP) − Pengeluaran Kas Harian (Operasional)`
+- **Estimasi Uang di Laci:**
+  - `Modal Awal Laci + Penjualan Tunai − Total Kas Keluar`
+
+### 6. Sistem Penanggalan
+- Jam & tanggal real-time di header dengan pergantian otomatis tengah malam.
+- Pemilih tanggal aktif global, input tanggal pada semua form (Kasir, Kas Keluar, Belanja Supplier, Buka Karung), serta filter **Rentang Tanggal** (`Dari – Sampai`) pada tab Rekap & Laba.
+
+### 7. Struk & Printer Thermal (3 Ukuran + Auto-Print)
+- **Header Struk:**
+  - `DUTA BERAS SRIKANDI`
+  - `Pajagan Girang, Ciepteui. Kec. Kabandungan`
+- **Footnote Struk:**
+  - `Terimakasih sudah berbelanja di DUTA BERAS SRIKANDI`
+- **3 Ukuran Kertas Thermal:** `58 mm` (32 kolom), `80 mm` (42 kolom), `110 mm` (56 kolom).
+- **Perilaku Tombol `SIMPAN TRANSAKSI & CETAK STRUK`:**
+  - Jika printer thermal sudah terinstal/terhubung (Windows via `GET /api/printers` + `POST /api/print-thermal`, atau HP Android Chrome via **Web Bluetooth ESC/POS**), struk otomatis langsung dicetak.
+  - Jika printer thermal belum terinstal, transaksi cukup langsung disimpan tanpa popup cetak, disertai tombol opsional **Struk / WA**.
+
+---
+
+## Cara Menjalankan
+
+### A. Versi File Tunggal (HP / Offline)
+Buka langsung file `DUTA-BERAS-SRIKANDI.html` di browser HP atau PC.
+
+### B. Versi Server Lokal (Node.js ≥ 16, tanpa dependensi tambahan)
+```bash
+npm start
+```
+Atau klik ganda `Jalankan-Aplikasi.bat` di Windows, lalu buka `http://localhost:3000`.
+
+### C. Membangun Ulang File Tunggal dari `public/`
+```bash
+npm run build
+```
+
+---
+
+## Struktur Proyek
+- `DUTA-BERAS-SRIKANDI.html` — Aplikasi satu file lengkap (`localStorage`)
+- `server.js` — Server HTTP & REST API + deteksi/cetak printer thermal Windows
+- `public/index.html`, `public/styles.css`, `public/app.js` — Antarmuka & logika aplikasi mobile-first
+- `data/database.json` — Data awal & penyimpanan JSON server lokal
+- `scripts/build-single-file.js` — Skrip pembuat `DUTA-BERAS-SRIKANDI.html`
+- `Jalankan-Aplikasi.bat` — Peluncur cepat untuk Windows
+- `package.json` — Konfigurasi & skrip NPM
