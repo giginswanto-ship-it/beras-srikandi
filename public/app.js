@@ -559,6 +559,7 @@ function logoutUser(silent = false) {
   closeAccountModal();
   document.getElementById('receiptModal')?.classList.add('hidden');
   document.getElementById('riceModal')?.classList.add('hidden');
+  document.getElementById('manageRiceModal')?.classList.add('hidden');
   document.getElementById('tierModal')?.classList.add('hidden');
   document.getElementById('cashOutModal')?.classList.add('hidden');
   document.getElementById('openBagEditModal')?.classList.add('hidden');
@@ -1502,6 +1503,7 @@ function refreshAllViews() {
   updateOpenBagPreview();
   renderRetailTierList();
   renderRiceList();
+  renderManageRiceModalList();
   renderReportView();
 }
 
@@ -3769,6 +3771,51 @@ async function deleteRiceFromModal() {
 
 function closeRiceModal() {
   document.getElementById('riceModal').classList.add('hidden');
+}
+
+function openManageRiceModal() {
+  if (!isOwnerUser()) {
+    showToast('🔒 Pengelolaan daftar jenis beras khusus Owner Toko');
+    return;
+  }
+  renderManageRiceModalList();
+  document.getElementById('manageRiceModal')?.classList.remove('hidden');
+}
+
+function closeManageRiceModal() {
+  document.getElementById('manageRiceModal')?.classList.add('hidden');
+}
+
+function renderManageRiceModalList() {
+  const container = document.getElementById('manageRiceListContainer');
+  if (!container) return;
+  const list = state.riceTypes || [];
+  if (list.length === 0) {
+    container.innerHTML = '<div class="empty-state">Belum ada jenis beras di daftar. Klik "+ Tambah Jenis Baru".</div>';
+    return;
+  }
+  container.innerHTML = list.map(r => {
+    const kgBag = getKgPerBag(r);
+    const litBag = getLitersPerBag(r);
+    const bags = Number(r.stockBags) || 0;
+    return `
+      <div class="item-row" style="flex-direction:column;align-items:stretch;gap:8px;padding:11px 12px;">
+        <div style="min-width:0;">
+          <div class="item-title" style="font-size:15.5px;">
+            📦 ${escapeHtml(r.name)}
+            ${bags <= 0 ? '<span class="badge badge-slate">Stok 0 Krg</span>' : `<span class="badge badge-brand">${formatNum(bags)} Krg</span>`}
+          </div>
+          <div class="item-sub" style="font-size:13px;">
+            ${formatNum(kgBag)} kg (${formatNum(litBag)} L) • Beli ${formatRp(r.costPerBag)} • Jual ${formatRp(r.sellPerBag)}/Krg
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;padding-top:6px;border-top:1px dashed var(--border);">
+          <button type="button" onclick="openRiceModal('${escapeHtml(r.id)}')" class="btn btn-amber-soft btn-xs">✏️ Edit</button>
+          <button type="button" onclick="deleteRiceType('${escapeHtml(r.id)}')" class="btn btn-danger-soft btn-xs">🗑️ Hapus</button>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 async function saveRiceType() {

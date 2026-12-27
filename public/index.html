@@ -500,7 +500,10 @@
           </div>
 
           <div class="field">
-            <label class="field-label" for="buyRiceSelect">Pilih Jenis Beras (Dari Daftar)</label>
+            <label class="field-label" for="buyRiceSelect" style="flex-wrap:wrap;gap:6px;">
+              <span>Pilih Jenis Beras (Dari Daftar)</span>
+              <button type="button" onclick="openManageRiceModal()" class="btn btn-amber-soft btn-xs" style="min-height:30px;padding:3px 10px;font-size:12.5px;">✏️ Edit / Hapus Daftar</button>
+            </label>
             <select id="buyRiceSelect" onchange="onBuyRiceChange()" class="select"></select>
             <div class="grid-3" style="margin-top:8px;">
               <button type="button" onclick="openRiceModal()" class="btn btn-brand-soft btn-xs">+ Jenis Baru</button>
@@ -1021,7 +1024,7 @@
   </div> <!-- end #appShell -->
 
   <!-- ==================== MODAL TAMBAH / EDIT JENIS BERAS ==================== -->
-  <div id="riceModal" class="modal-backdrop hidden">
+  <div id="riceModal" class="modal-backdrop hidden" style="z-index:65;">
     <div class="modal-panel">
       <div class="card-header">
         <h3 id="riceModalTitle" class="card-title" style="color:var(--brand-dark);">Tambah Jenis Beras</h3>
@@ -1087,6 +1090,24 @@
         <button onclick="saveRiceType()" class="btn btn-brand">💾 Simpan</button>
       </div>
       <button type="button" id="btnDeleteRiceInModal" onclick="deleteRiceFromModal()" class="btn btn-danger-soft btn-sm btn-block hidden" style="margin-top:10px;">🗑️ Hapus Jenis Beras Ini</button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL KELOLA DAFTAR JENIS BERAS (EDIT / HAPUS) ==================== -->
+  <div id="manageRiceModal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="max-width:480px;">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title" style="color:var(--brand-dark);">📋 Kelola Jenis Beras</h3>
+          <p class="card-sub">Edit nama/harga atau hapus jenis beras yang sudah tidak tersedia</p>
+        </div>
+        <button type="button" onclick="closeManageRiceModal()" class="btn btn-soft btn-xs">&times;</button>
+      </div>
+      <div id="manageRiceListContainer" class="list-stack" style="max-height:55vh;overflow-y:auto;margin-bottom:14px;"></div>
+      <div class="grid-2">
+        <button type="button" onclick="closeManageRiceModal()" class="btn btn-soft">Tutup</button>
+        <button type="button" onclick="openRiceModal()" class="btn btn-brand">+ Tambah Jenis Baru</button>
+      </div>
     </div>
   </div>
 
@@ -1339,6 +1360,6 @@
   <!-- Toast Notifikasi -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>
