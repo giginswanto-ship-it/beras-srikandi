@@ -502,6 +502,11 @@
           <div class="field">
             <label class="field-label" for="buyRiceSelect">Pilih Jenis Beras (Dari Daftar)</label>
             <select id="buyRiceSelect" onchange="onBuyRiceChange()" class="select"></select>
+            <div class="grid-3" style="margin-top:8px;">
+              <button type="button" onclick="openRiceModal()" class="btn btn-brand-soft btn-xs">+ Jenis Baru</button>
+              <button type="button" id="btnEditSelectedBuyRice" onclick="editSelectedBuyRice()" class="btn btn-amber-soft btn-xs">✏️ Edit Jenis</button>
+              <button type="button" id="btnDeleteSelectedBuyRice" onclick="deleteSelectedBuyRice()" class="btn btn-danger-soft btn-xs">🗑️ Hapus Jenis</button>
+            </div>
           </div>
 
           <div class="field" style="background:var(--brand-soft);border:1.5px dashed var(--brand);border-radius:12px;padding:10px 12px;">
@@ -1079,8 +1084,9 @@
       </div>
       <div class="grid-2">
         <button onclick="closeRiceModal()" class="btn btn-soft">Batal</button>
-        <button onclick="saveRiceType()" class="btn btn-brand">Simpan</button>
+        <button onclick="saveRiceType()" class="btn btn-brand">💾 Simpan</button>
       </div>
+      <button type="button" id="btnDeleteRiceInModal" onclick="deleteRiceFromModal()" class="btn btn-danger-soft btn-sm btn-block hidden" style="margin-top:10px;">🗑️ Hapus Jenis Beras Ini</button>
     </div>
   </div>
 
@@ -1278,6 +1284,6 @@
   <!-- Toast Notifikasi -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=20"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

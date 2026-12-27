@@ -2624,6 +2624,7 @@ function onBuyRiceChange() {
     if (newBadge) newBadge.classList.remove('hidden');
     if (newHint) newHint.textContent = '✨ Ketik nama jenis beras baru dari supplier, lalu lengkapi jumlah karung & harganya.';
     if (newInput) newInput.focus();
+    updateBuyRiceActionButtons();
     updateBuyCalc();
     return;
   }
@@ -2636,6 +2637,7 @@ function onBuyRiceChange() {
   if (newHint) newHint.textContent = 'Isi kolom ini bila supplier membawa nama/merek beras baru — otomatis tersimpan ke daftar stok & kasir.';
 
   const rice = state.riceTypes.find(r => r.id === id);
+  updateBuyRiceActionButtons();
   if (!rice) return;
   const kgBag = getKgPerBag(rice);
   const ratio = getLitersPerKg(rice);
@@ -2672,6 +2674,40 @@ function onBuyNewRiceNameInput() {
     if (badge) badge.classList.add('hidden');
     if (hint) hint.textContent = 'Isi kolom ini bila supplier membawa nama/merek beras baru — otomatis tersimpan ke daftar stok & kasir.';
   }
+  updateBuyRiceActionButtons();
+}
+
+function updateBuyRiceActionButtons() {
+  const id = document.getElementById('buyRiceSelect')?.value || '';
+  const hasSelected = Boolean(id && id !== '__NEW__' && state.riceTypes.some(r => r.id === id));
+  const btnEdit = document.getElementById('btnEditSelectedBuyRice');
+  const btnDel = document.getElementById('btnDeleteSelectedBuyRice');
+  if (btnEdit) {
+    btnEdit.disabled = !hasSelected;
+    btnEdit.style.opacity = hasSelected ? '1' : '0.45';
+  }
+  if (btnDel) {
+    btnDel.disabled = !hasSelected;
+    btnDel.style.opacity = hasSelected ? '1' : '0.45';
+  }
+}
+
+function editSelectedBuyRice() {
+  const id = document.getElementById('buyRiceSelect')?.value || '';
+  if (!id || id === '__NEW__' || !state.riceTypes.some(r => r.id === id)) {
+    showToast('Pilih jenis beras dari daftar terlebih dahulu untuk diedit!');
+    return;
+  }
+  openRiceModal(id);
+}
+
+async function deleteSelectedBuyRice() {
+  const id = document.getElementById('buyRiceSelect')?.value || '';
+  if (!id || id === '__NEW__' || !state.riceTypes.some(r => r.id === id)) {
+    showToast('Pilih jenis beras dari daftar terlebih dahulu untuk dihapus!');
+    return;
+  }
+  await deleteRiceType(id);
 }
 
 function setBuyKgPreset(kg) {
@@ -2976,13 +3012,16 @@ function renderOpenBagBoard() {
             Gudang: <b style="color:var(--brand-dark);">${formatNum(bags)} Krg</b> • 1 Krg (${formatNum(kgBag)}kg) = <b>+${formatNum(litBag)} L</b>${owner ? ` • Modal ${formatRp(costL)}/L` : ''}
           </div>
         </div>
-        <button
-          type="button"
-          onclick="event.stopPropagation(); performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung ke ${escapeHtml(targetLabel)}')"
-          ${canOpen ? '' : 'disabled style="opacity:0.4;"'}
-          class="btn btn-amber-soft btn-xs"
-          style="flex-shrink:0;"
-        >✂️ Buka 1 Krg</button>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+          <button
+            type="button"
+            onclick="event.stopPropagation(); performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung ke ${escapeHtml(targetLabel)}')"
+            ${canOpen ? '' : 'disabled style="opacity:0.4;"'}
+            class="btn btn-amber-soft btn-xs"
+          >✂️ Buka 1 Krg</button>
+          ${owner ? `<button type="button" onclick="event.stopPropagation(); openRiceModal('${escapeHtml(r.id)}')" class="btn btn-soft btn-xs" style="padding:5px 8px;" title="Edit Jenis Beras">✏️</button>` : ''}
+          ${owner ? `<button type="button" onclick="event.stopPropagation(); deleteRiceType('${escapeHtml(r.id)}')" class="btn btn-danger-soft btn-xs" style="padding:5px 8px;" title="Hapus Jenis Beras">🗑️</button>` : ''}
+        </div>
       </div>
     `;
   }).join('');
@@ -3428,8 +3467,8 @@ function renderRiceList() {
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" onclick="performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung dari daftar stok')" ${canOpen ? '' : 'disabled style="opacity:0.45;"'} class="btn btn-amber-soft btn-xs">✂️ Buka 1 Krg</button>
-            ${owner ? `<button type="button" onclick="openRiceModal('${escapeHtml(r.id)}')" class="btn btn-soft btn-xs">Edit</button>` : ''}
-            ${owner ? `<button type="button" onclick="deleteRiceType('${escapeHtml(r.id)}')" class="btn btn-danger-soft btn-xs">Hapus</button>` : ''}
+            ${owner ? `<button type="button" onclick="openRiceModal('${escapeHtml(r.id)}')" class="btn btn-brand-soft btn-xs">✏️ Edit</button>` : ''}
+            ${owner ? `<button type="button" onclick="deleteRiceType('${escapeHtml(r.id)}')" class="btn btn-danger-soft btn-xs">🗑️ Hapus</button>` : ''}
           </div>
         </div>
         <div class="rice-metrics">
@@ -3514,8 +3553,17 @@ function openRiceModal(id = null) {
     document.getElementById('mRiceSellBag').value = '';
     document.getElementById('mRiceStockBags').value = 0;
   }
+  const delBtn = document.getElementById('btnDeleteRiceInModal');
+  if (delBtn) delBtn.classList.toggle('hidden', !id);
   updateRiceModalPreview();
   document.getElementById('riceModal').classList.remove('hidden');
+}
+
+async function deleteRiceFromModal() {
+  const id = document.getElementById('editRiceId')?.value || '';
+  if (!id) return;
+  const deleted = await deleteRiceType(id);
+  if (deleted) closeRiceModal();
 }
 
 function closeRiceModal() {
@@ -3567,21 +3615,24 @@ async function saveRiceType() {
 }
 
 async function deleteRiceType(id) {
-  if (!confirm('Hapus jenis beras ini dari daftar?')) return;
+  const target = state.riceTypes.find(r => r.id === id);
+  const label = target ? `"${target.name}"` : 'ini';
+  if (!confirm(`Hapus jenis beras ${label} dari daftar?`)) return false;
   if (isServerOnline) {
     try {
       await apiFetch('/api/rice/' + encodeURIComponent(id), { method: 'DELETE' });
       await syncStateFromServer();
     } catch (err) {
       showToast('Gagal menghapus: ' + err.message);
-      return;
+      return false;
     }
   } else {
     state.riceTypes = state.riceTypes.filter(r => r.id !== id);
     saveLocalCache();
     refreshAllViews();
   }
-  showToast('Jenis beras dihapus');
+  showToast(`Jenis beras ${label} dihapus`);
+  return true;
 }
 
 // =============================================================================
