@@ -1332,8 +1332,114 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (pathname.startsWith('/api/open-bag/') && req.method === 'PUT') {
+      const id = decodeURIComponent(pathname.slice('/api/open-bag/'.length));
+      const body = await parseJsonBody(req);
+      const db = readDb();
+      const entry = (db.bagOpens || []).find(b => b.id === id);
+      if (!entry) return sendJson(res, 404, { error: 'Riwayat buka karung tidak ditemukan' });
+
+      const newRice = db.riceTypes.find(r => r.id === (body.riceId || entry.riceId))
+        || db.riceTypes.find(r => r.name === entry.riceName);
+      if (!newRice) return sendJson(res, 404, { error: 'Jenis beras karungan tidak ditemukan' });
+
+      const newTier = db.retailTiers.find(t => t.id === (body.tierId || entry.tierId))
+        || db.retailTiers.find(t => t.name === entry.tierName)
+        || db.retailTiers[0];
+      if (!newTier) return sendJson(res, 404, { error: 'Kotak tipe harga eceran tujuan tidak ditemukan' });
+
+      const newBags = round2(Number(body.bags) || 0);
+      if (newBags <= 0) return sendJson(res, 400, { error: 'Jumlah karung yang dibuka harus lebih dari 0' });
+
+      const oldRice = db.riceTypes.find(r => r.id === entry.riceId || r.name === entry.riceName);
+      const oldTier = db.retailTiers.find(t => t.id === entry.tierId || t.name === entry.tierName);
+
+      // Validasi kecukupan stok karung utuh setelah efek lama dikembalikan
+      const availBags = oldRice && oldRice.id === newRice.id
+        ? round2((newRice.stockBags || 0) + (Number(entry.bags) || 0))
+        : round2(newRice.stockBags || 0);
+      if (availBags < newBags) {
+        return sendJson(res, 400, {
+          error: `Stok karung utuh ${newRice.name} tidak cukup (tersedia ${availBags} karung)`
+        });
+      }
+
+      // 1. Kembalikan efek riwayat lama
+      if (oldRice) {
+        oldRice.stockBags = round2((oldRice.stockBags || 0) + (Number(entry.bags) || 0));
+      }
+      if (oldTier) {
+        const curLiters = Number(oldTier.stockLiters) || 0;
+        const curVal = curLiters * (Number(oldTier.avgCostPerLiter) || 0);
+        const remLiters = Math.max(0, round2(curLiters - (Number(entry.addedLiters) || 0)));
+        const remVal = Math.max(0, curVal - (Number(entry.addedValue) || 0));
+        oldTier.stockLiters = remLiters;
+        if (remLiters > 0 && remVal > 0) {
+          oldTier.avgCostPerLiter = Math.round(remVal / remLiters);
+        } else if (entry.prevAvgCost > 0) {
+          oldTier.avgCostPerLiter = entry.prevAvgCost;
+        }
+      }
+
+      // 2. Terapkan nilai baru
+      const kgPerBag = Number(newRice.kgPerBag) || DEFAULT_KG_PER_BAG;
+      const litersPerBag = Number(body.litersPerBag) > 0
+        ? round2(Number(body.litersPerBag))
+        : (Number(newRice.litersPerBag) || round2(kgPerBag * DEFAULT_LITERS_PER_KG));
+      const addedLiters = round2(newBags * litersPerBag);
+      const addedValue = Math.round(newBags * (Number(newRice.costPerBag) || 0));
+
+      const prevLiters = Number(newTier.stockLiters) || 0;
+      const prevAvgCost = Number(newTier.avgCostPerLiter) || 0;
+      const prevValue = prevLiters * prevAvgCost;
+
+      newRice.stockBags = Math.max(0, round2((newRice.stockBags || 0) - newBags));
+      newTier.stockLiters = round2(prevLiters + addedLiters);
+      newTier.avgCostPerLiter = newTier.stockLiters > 0
+        ? Math.round((prevValue + addedValue) / newTier.stockLiters)
+        : Math.round((Number(newRice.costPerBag) || 0) / litersPerBag);
+
+      const existingNames = (newTier.mixNotes || '')
+        .replace(/^Mix:\s*/i, '')
+        .split('+')
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (!existingNames.some(n => n.toLowerCase() === newRice.name.toLowerCase())) {
+        existingNames.push(newRice.name);
+      }
+      const recentMix = existingNames.slice(-3);
+      newTier.mixNotes = recentMix.length > 1 ? `Mix: ${recentMix.join(' + ')}` : (recentMix[0] || newRice.name);
+
+      const dateStr = body.date ? String(body.date).trim() : entry.date;
+      entry.date = dateStr;
+      entry.riceId = newRice.id;
+      entry.riceName = newRice.name;
+      entry.tierId = newTier.id;
+      entry.tierName = newTier.name;
+      entry.tierPricePerLiter = newTier.pricePerLiter;
+      entry.bags = newBags;
+      entry.kgPerBag = kgPerBag;
+      entry.litersPerBag = litersPerBag;
+      entry.addedLiters = addedLiters;
+      entry.addedValue = addedValue;
+      entry.prevAvgCost = prevAvgCost;
+      entry.newAvgCost = newTier.avgCostPerLiter;
+      entry.note = body.note !== undefined ? String(body.note).trim() : (entry.note || '');
+      entry.stockBagsAfter = newRice.stockBags;
+      entry.stockLitersAfter = newTier.stockLiters;
+      entry.editedAt = getLocalTimeStr();
+      entry.editedBy = authUser ? authUser.username : '';
+
+      writeDb(db);
+      return sendJson(res, 200, {
+        bagOpen: isOwner ? entry : { ...entry, addedValue: 0, prevAvgCost: 0, newAvgCost: 0 },
+        rice: isOwner ? newRice : { ...newRice, costPerBag: 0 },
+        tier: isOwner ? newTier : { ...newTier, avgCostPerLiter: 0 },
+        recap: isOwner ? computeDailyRecap(db, dateStr) : null
+      });
+    }
+
     if (pathname.startsWith('/api/open-bag/') && req.method === 'DELETE') {
-      if (denyIfNotOwner()) return;
       const id = decodeURIComponent(pathname.slice('/api/open-bag/'.length));
       const db = readDb();
       const entry = (db.bagOpens || []).find(b => b.id === id);

@@ -1180,6 +1180,61 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL EDIT RIWAYAT BUKA KARUNG ==================== -->
+  <div id="openBagEditModal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="max-width:460px;">
+      <div class="card-header">
+        <h3 class="card-title" style="color:#92400e;">✏️ Edit Riwayat Buka Karung</h3>
+        <button type="button" onclick="closeOpenBagEditModal()" class="btn btn-soft btn-xs">&times;</button>
+      </div>
+      <input type="hidden" id="editOpenBagId" />
+
+      <div class="field">
+        <label class="field-label" for="mOpenBagDate">📅 Tanggal Buka Karung</label>
+        <input type="date" id="mOpenBagDate" class="input" />
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="mOpenBagTier">🏷️ Kotak Harga Eceran Tujuan</label>
+        <select id="mOpenBagTier" onchange="updateEditOpenBagPreview()" class="select"></select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="mOpenBagRice">📦 Jenis Beras Karungan</label>
+        <select id="mOpenBagRice" onchange="updateEditOpenBagPreview()" class="select"></select>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label class="field-label" for="mOpenBagQty">Jumlah Karung</label>
+          <input type="number" id="mOpenBagQty" min="1" step="1" value="1" oninput="updateEditOpenBagPreview()" class="input input-lg input-amber" />
+        </div>
+        <div>
+          <label class="field-label">Tombol Cepat</label>
+          <div class="grid-3" style="height:48px;">
+            <button type="button" onclick="setEditOpenBagQty(1)" class="btn btn-amber-soft btn-sm">1 Krg</button>
+            <button type="button" onclick="setEditOpenBagQty(2)" class="btn btn-amber-soft btn-sm">2 Krg</button>
+            <button type="button" onclick="setEditOpenBagQty(3)" class="btn btn-amber-soft btn-sm">3 Krg</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="mOpenBagPreview" class="helper-text" style="background:var(--accent-soft);border:1.5px solid #f59e0b;border-radius:10px;padding:9px 11px;margin-bottom:12px;color:#92400e;font-weight:700;">
+        Preview perubahan stok akan tampil di sini.
+      </div>
+
+      <div class="field" style="margin-bottom:16px;">
+        <label class="field-label" for="mOpenBagNote">Catatan Mix (Opsional)</label>
+        <input type="text" id="mOpenBagNote" class="input" placeholder="Misal: Mix 1 Setra + 1 Pandan Wangi" />
+      </div>
+
+      <div class="grid-2">
+        <button type="button" onclick="closeOpenBagEditModal()" class="btn btn-soft">Batal</button>
+        <button type="button" onclick="saveOpenBagEdit()" class="btn btn-amber">💾 Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL STRUK TRANSAKSI (3 UKURAN THERMAL) ==================== -->
   <div id="receiptModal" class="modal-backdrop hidden">
     <div class="modal-panel" style="max-width:460px;">
@@ -1284,6 +1339,6 @@
   <!-- Toast Notifikasi -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=21"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>

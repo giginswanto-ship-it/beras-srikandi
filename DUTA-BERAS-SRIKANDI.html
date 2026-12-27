@@ -2597,6 +2597,61 @@ body {
     </div>
   </div>
 
+  <!-- ==================== MODAL EDIT RIWAYAT BUKA KARUNG ==================== -->
+  <div id="openBagEditModal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="max-width:460px;">
+      <div class="card-header">
+        <h3 class="card-title" style="color:#92400e;">✏️ Edit Riwayat Buka Karung</h3>
+        <button type="button" onclick="closeOpenBagEditModal()" class="btn btn-soft btn-xs">&times;</button>
+      </div>
+      <input type="hidden" id="editOpenBagId" />
+
+      <div class="field">
+        <label class="field-label" for="mOpenBagDate">📅 Tanggal Buka Karung</label>
+        <input type="date" id="mOpenBagDate" class="input" />
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="mOpenBagTier">🏷️ Kotak Harga Eceran Tujuan</label>
+        <select id="mOpenBagTier" onchange="updateEditOpenBagPreview()" class="select"></select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="mOpenBagRice">📦 Jenis Beras Karungan</label>
+        <select id="mOpenBagRice" onchange="updateEditOpenBagPreview()" class="select"></select>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label class="field-label" for="mOpenBagQty">Jumlah Karung</label>
+          <input type="number" id="mOpenBagQty" min="1" step="1" value="1" oninput="updateEditOpenBagPreview()" class="input input-lg input-amber" />
+        </div>
+        <div>
+          <label class="field-label">Tombol Cepat</label>
+          <div class="grid-3" style="height:48px;">
+            <button type="button" onclick="setEditOpenBagQty(1)" class="btn btn-amber-soft btn-sm">1 Krg</button>
+            <button type="button" onclick="setEditOpenBagQty(2)" class="btn btn-amber-soft btn-sm">2 Krg</button>
+            <button type="button" onclick="setEditOpenBagQty(3)" class="btn btn-amber-soft btn-sm">3 Krg</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="mOpenBagPreview" class="helper-text" style="background:var(--accent-soft);border:1.5px solid #f59e0b;border-radius:10px;padding:9px 11px;margin-bottom:12px;color:#92400e;font-weight:700;">
+        Preview perubahan stok akan tampil di sini.
+      </div>
+
+      <div class="field" style="margin-bottom:16px;">
+        <label class="field-label" for="mOpenBagNote">Catatan Mix (Opsional)</label>
+        <input type="text" id="mOpenBagNote" class="input" placeholder="Misal: Mix 1 Setra + 1 Pandan Wangi" />
+      </div>
+
+      <div class="grid-2">
+        <button type="button" onclick="closeOpenBagEditModal()" class="btn btn-soft">Batal</button>
+        <button type="button" onclick="saveOpenBagEdit()" class="btn btn-amber">💾 Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL STRUK TRANSAKSI (3 UKURAN THERMAL) ==================== -->
   <div id="receiptModal" class="modal-backdrop hidden">
     <div class="modal-panel" style="max-width:460px;">
@@ -3260,6 +3315,7 @@ function logoutUser(silent = false) {
   document.getElementById('riceModal')?.classList.add('hidden');
   document.getElementById('tierModal')?.classList.add('hidden');
   document.getElementById('cashOutModal')?.classList.add('hidden');
+  document.getElementById('openBagEditModal')?.classList.add('hidden');
   showLoginScreen(silent ? 'Sesi login berakhir, silakan masuk kembali.' : '');
   if (!silent) showToast('Berhasil keluar dari akun');
 }
@@ -5748,19 +5804,219 @@ function renderOpenBagTodayHistory() {
 
   const owner = isOwnerUser();
   container.innerHTML = list.map(b => `
-    <div class="item-row" style="padding:8px 10px;background:var(--surface);">
-      <div style="min-width:0;flex:1;">
-        <div class="item-title" style="font-size:13px;">
+    <div class="item-row" style="flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px;background:var(--surface);">
+      <div style="min-width:0;">
+        <div class="item-title" style="font-size:15px;">
           ✂️ ${formatNum(b.bags)} Krg ${escapeHtml(b.riceName)} → ${escapeHtml(b.tierName || 'Kotak Eceran')}
         </div>
-        <div class="item-sub" style="font-size:11.5px;">
+        <div class="item-sub" style="font-size:13px;">
           ${escapeHtml(b.timestamp || '')} • <b>+${formatNum(b.addedLiters)} L</b>${b.cashierName ? ` • Petugas: <b>${escapeHtml(b.cashierName)}</b>` : ''}${owner && b.newAvgCost ? ` • Modal Mix: ${formatRp(b.newAvgCost)}/L` : ''}
         </div>
-        ${b.note ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Catatan: ${escapeHtml(b.note)}</div>` : ''}
+        ${b.note ? `<div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">Catatan: ${escapeHtml(b.note)}</div>` : ''}
       </div>
-      ${owner ? `<button type="button" onclick="deleteBagOpen('${escapeHtml(b.id)}')" class="btn btn-danger-soft btn-xs" style="flex-shrink:0;">Batal</button>` : ''}
+      <div style="display:flex;gap:8px;justify-content:flex-end;padding-top:6px;border-top:1px dashed var(--border);">
+        <button type="button" onclick="openEditBagOpenModal('${escapeHtml(b.id)}')" class="btn btn-amber-soft btn-xs">✏️ Edit</button>
+        <button type="button" onclick="deleteBagOpen('${escapeHtml(b.id)}')" class="btn btn-danger-soft btn-xs">🗑️ Hapus</button>
+      </div>
     </div>
   `).join('');
+}
+
+function openEditBagOpenModal(id) {
+  const entry = (state.bagOpens || []).find(b => b.id === id);
+  if (!entry) {
+    showToast('Riwayat buka karung tidak ditemukan');
+    return;
+  }
+
+  document.getElementById('editOpenBagId').value = entry.id;
+  document.getElementById('mOpenBagDate').value = entry.date || activeDate || getLocalDateStr();
+  document.getElementById('mOpenBagQty').value = entry.bags || 1;
+  document.getElementById('mOpenBagNote').value = entry.note || '';
+
+  const riceSel = document.getElementById('mOpenBagRice');
+  const tierSel = document.getElementById('mOpenBagTier');
+  if (riceSel) {
+    riceSel.innerHTML = (state.riceTypes || []).map(r =>
+      `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (Gudang: ${formatNum(r.stockBags)} Krg)</option>`
+    ).join('');
+    const matchedRice = state.riceTypes.find(r => r.id === entry.riceId || r.name === entry.riceName);
+    if (matchedRice) riceSel.value = matchedRice.id;
+  }
+  if (tierSel) {
+    tierSel.innerHTML = (state.retailTiers || []).map(t =>
+      `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)} — ${formatRp(t.pricePerLiter)}/L (Kotak: ${formatNum(t.stockLiters)} L)</option>`
+    ).join('');
+    const matchedTier = (state.retailTiers || []).find(t => t.id === entry.tierId || t.name === entry.tierName);
+    if (matchedTier) tierSel.value = matchedTier.id;
+  }
+
+  updateEditOpenBagPreview();
+  document.getElementById('openBagEditModal')?.classList.remove('hidden');
+}
+
+function closeOpenBagEditModal() {
+  document.getElementById('openBagEditModal')?.classList.add('hidden');
+}
+
+function setEditOpenBagQty(val) {
+  const el = document.getElementById('mOpenBagQty');
+  if (el) el.value = val;
+  updateEditOpenBagPreview();
+}
+
+function updateEditOpenBagPreview() {
+  const id = document.getElementById('editOpenBagId')?.value || '';
+  const entry = (state.bagOpens || []).find(b => b.id === id);
+  const riceId = document.getElementById('mOpenBagRice')?.value || '';
+  const tierId = document.getElementById('mOpenBagTier')?.value || '';
+  const qty = round2(parseFloat(document.getElementById('mOpenBagQty')?.value) || 0);
+  const preview = document.getElementById('mOpenBagPreview');
+  if (!preview) return;
+
+  const rice = state.riceTypes.find(r => r.id === riceId);
+  const tier = (state.retailTiers || []).find(t => t.id === tierId);
+  if (!rice || !tier) {
+    preview.textContent = 'Pilih jenis beras karungan dan kotak tujuan.';
+    return;
+  }
+
+  const oldRice = entry ? state.riceTypes.find(r => r.id === entry.riceId || r.name === entry.riceName) : null;
+  const availBags = oldRice && oldRice.id === rice.id
+    ? round2((rice.stockBags || 0) + (Number(entry.bags) || 0))
+    : round2(rice.stockBags || 0);
+  const litBag = getLitersPerBag(rice);
+  const addedL = round2(Math.max(0, qty) * litBag);
+
+  if (qty <= 0) {
+    preview.style.background = 'var(--danger-soft)';
+    preview.style.borderColor = '#fca5a5';
+    preview.style.color = '#991b1b';
+    preview.textContent = '⚠️ Jumlah karung harus lebih dari 0.';
+  } else if (availBags < qty) {
+    preview.style.background = 'var(--danger-soft)';
+    preview.style.borderColor = '#fca5a5';
+    preview.style.color = '#991b1b';
+    preview.textContent = `⚠️ Stok karung utuh ${rice.name} tidak cukup (tersedia ${formatNum(availBags)} Krg).`;
+  } else {
+    preview.style.background = 'var(--accent-soft)';
+    preview.style.borderColor = '#f59e0b';
+    preview.style.color = '#92400e';
+    preview.textContent = `✂️ ${formatNum(qty)} Krg ${rice.name} → +${formatNum(addedL)} L ke ${tier.name} (Sisa gudang: ${formatNum(round2(availBags - qty))} Krg)`;
+  }
+}
+
+async function saveOpenBagEdit() {
+  const id = document.getElementById('editOpenBagId')?.value || '';
+  const entry = (state.bagOpens || []).find(b => b.id === id);
+  if (!entry) {
+    showToast('Riwayat buka karung tidak ditemukan');
+    return;
+  }
+
+  const date = document.getElementById('mOpenBagDate')?.value || entry.date || getLocalDateStr();
+  const riceId = document.getElementById('mOpenBagRice')?.value || '';
+  const tierId = document.getElementById('mOpenBagTier')?.value || '';
+  const qty = round2(parseFloat(document.getElementById('mOpenBagQty')?.value) || 0);
+  const note = (document.getElementById('mOpenBagNote')?.value || '').trim();
+
+  const newRice = state.riceTypes.find(r => r.id === riceId);
+  const newTier = (state.retailTiers || []).find(t => t.id === tierId);
+  if (!newRice) {
+    showToast('Pilih jenis beras karungan terlebih dahulu!');
+    return;
+  }
+  if (!newTier) {
+    showToast('Pilih kotak harga eceran tujuan terlebih dahulu!');
+    return;
+  }
+  if (qty <= 0) {
+    showToast('Jumlah karung harus lebih dari 0!');
+    return;
+  }
+
+  const oldRice = state.riceTypes.find(r => r.id === entry.riceId || r.name === entry.riceName);
+  const availBags = oldRice && oldRice.id === newRice.id
+    ? round2((newRice.stockBags || 0) + (Number(entry.bags) || 0))
+    : round2(newRice.stockBags || 0);
+  if (availBags < qty) {
+    showToast(`Stok karung utuh ${newRice.name} tidak cukup (tersedia ${formatNum(availBags)} Krg)!`);
+    return;
+  }
+
+  const litPerBag = getLitersPerBag(newRice);
+  const payload = { date, riceId: newRice.id, tierId: newTier.id, bags: qty, litersPerBag: litPerBag, note };
+
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/open-bag/' + encodeURIComponent(id), {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+      await syncStateFromServer();
+    } catch (err) {
+      showToast('Gagal mengubah riwayat buka karung: ' + err.message);
+      return;
+    }
+  } else {
+    // 1. Kembalikan efek lama
+    if (oldRice) {
+      oldRice.stockBags = round2((oldRice.stockBags || 0) + (Number(entry.bags) || 0));
+    }
+    const oldTier = (state.retailTiers || []).find(t => t.id === entry.tierId || t.name === entry.tierName);
+    if (oldTier) {
+      const curL = Number(oldTier.stockLiters) || 0;
+      const curV = curL * (Number(oldTier.avgCostPerLiter) || 0);
+      const remL = Math.max(0, round2(curL - (Number(entry.addedLiters) || 0)));
+      const remV = Math.max(0, curV - (Number(entry.addedValue) || 0));
+      oldTier.stockLiters = remL;
+      if (remL > 0 && remV > 0) oldTier.avgCostPerLiter = Math.round(remV / remL);
+      else if (entry.prevAvgCost > 0) oldTier.avgCostPerLiter = entry.prevAvgCost;
+    }
+
+    // 2. Terapkan nilai baru
+    const addedLiters = round2(qty * litPerBag);
+    const addedValue = Math.round(qty * (Number(newRice.costPerBag) || 0));
+    const prevL = Number(newTier.stockLiters) || 0;
+    const prevAvg = Number(newTier.avgCostPerLiter) || 0;
+    const prevV = prevL * prevAvg;
+
+    newRice.stockBags = Math.max(0, round2((newRice.stockBags || 0) - qty));
+    newTier.stockLiters = round2(prevL + addedLiters);
+    newTier.avgCostPerLiter = newTier.stockLiters > 0
+      ? Math.round((prevV + addedValue) / newTier.stockLiters)
+      : Math.round(getCostPerLiter(newRice));
+
+    const names = (newTier.mixNotes || '').replace(/^Mix:\s*/i, '').split('+').map(s => s.trim()).filter(Boolean);
+    if (!names.some(n => n.toLowerCase() === newRice.name.toLowerCase())) names.push(newRice.name);
+    const recent = names.slice(-3);
+    newTier.mixNotes = recent.length > 1 ? `Mix: ${recent.join(' + ')}` : (recent[0] || newRice.name);
+
+    entry.date = date;
+    entry.riceId = newRice.id;
+    entry.riceName = newRice.name;
+    entry.tierId = newTier.id;
+    entry.tierName = newTier.name;
+    entry.tierPricePerLiter = newTier.pricePerLiter;
+    entry.bags = qty;
+    entry.kgPerBag = getKgPerBag(newRice);
+    entry.litersPerBag = litPerBag;
+    entry.addedLiters = addedLiters;
+    entry.addedValue = addedValue;
+    entry.prevAvgCost = prevAvg;
+    entry.newAvgCost = newTier.avgCostPerLiter;
+    entry.note = note;
+    entry.stockBagsAfter = newRice.stockBags;
+    entry.stockLitersAfter = newTier.stockLiters;
+    entry.editedAt = getLocalTimeStr();
+    entry.editedBy = currentUser ? currentUser.username : '';
+
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  closeOpenBagEditModal();
+  showToast('✏️ Riwayat buka karung berhasil diperbarui!');
 }
 
 function selectOpenBagRice(riceId) {
@@ -6771,17 +7027,20 @@ function renderHistoryList() {
       return;
     }
     container.innerHTML = bagOpens.map(b => `
-      <div class="item-row">
+      <div class="item-row" style="flex-direction:column;align-items:stretch;gap:8px;">
         <div>
           <div class="item-title">
             ✂️ ${escapeHtml(b.riceName)}
             <span class="badge badge-amber">-${formatNum(b.bags)} Krg → +${formatNum(b.addedLiters)} L</span>
           </div>
           <div class="item-sub">
-            ${b.date} • ${b.timestamp || ''}${b.tierName ? ' • ke <b>' + escapeHtml(b.tierName) + '</b>' : ''}${b.newAvgCost ? ` (Modal Mix: ${formatRp(b.newAvgCost)}/L)` : ''}${b.note ? ' • ' + escapeHtml(b.note) : ''}
+            ${b.date} • ${b.timestamp || ''}${b.tierName ? ' • ke <b>' + escapeHtml(b.tierName) + '</b>' : ''}${b.cashierName ? ' • 👤 ' + escapeHtml(b.cashierName) : ''}${b.newAvgCost ? ` (Modal Mix: ${formatRp(b.newAvgCost)}/L)` : ''}${b.note ? ' • ' + escapeHtml(b.note) : ''}
           </div>
         </div>
-        <button type="button" onclick="deleteBagOpen('${escapeHtml(b.id)}')" class="btn btn-danger-soft btn-xs">Batalkan</button>
+        <div style="display:flex;gap:8px;justify-content:flex-end;padding-top:6px;border-top:1px dashed var(--border);">
+          <button type="button" onclick="openEditBagOpenModal('${escapeHtml(b.id)}')" class="btn btn-amber-soft btn-xs">✏️ Edit</button>
+          <button type="button" onclick="deleteBagOpen('${escapeHtml(b.id)}')" class="btn btn-danger-soft btn-xs">🗑️ Hapus</button>
+        </div>
       </div>
     `).join('');
     return;
