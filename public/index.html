@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DUTA BERAS SRIKANDI — Kasir, Kas Harian & Rekap Laba</title>
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body class="is-logged-out">
 
@@ -44,15 +44,12 @@
   <!-- ==================== APP SHELL (TAMPIL SETELAH LOGIN) ==================== -->
   <div id="appShell" class="hidden">
 
-  <!-- ==================== HEADER ==================== -->
+  <!-- ==================== HEADER (RAMPING & HEMAT RUANG LAYAR HP) ==================== -->
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-wrap">
         <div class="brand-logo">🌾</div>
-        <div>
-          <h1 class="brand-title">DUTA BERAS SRIKANDI</h1>
-          <p class="brand-sub">Kasir Ecer/Karung • Kas Keluar Harian • Rekap & Perkiraan Laba</p>
-        </div>
+        <h1 class="brand-title">DUTA BERAS SRIKANDI</h1>
       </div>
       <div class="header-right">
         <span id="connectionPill" class="status-pill" title="Status Database">
@@ -60,21 +57,22 @@
           <span id="connectionText">Server</span>
         </span>
         <button type="button" id="headerDateBtn" onclick="toggleGlobalDateBar()" class="date-chip" title="Klik untuk ubah tanggal aktif">
-          <div id="headerDate">📅 -</div>
-          <div id="headerClock" style="font-size:10px;color:#bbf7d0;font-weight:700;">--:--:--</div>
+          <span id="headerDate">📅 -</span>
+          <span id="headerClock" class="date-chip-clock">--:--</span>
         </button>
       </div>
     </div>
 
-    <!-- Bar Akun Aktif (Multi Akun: Kasir / Owner Toko) -->
+    <!-- Bar Akun Aktif (Ringkas 1 Baris) -->
     <div class="account-strip no-print">
       <div class="account-strip-inner">
         <div class="account-user-info">
-          <span id="headerAccountIcon" style="font-size:15px;">👤</span>
+          <span id="headerAccountIcon" style="font-size:14px;">👤</span>
           <span id="headerAccountName" class="account-name">-</span>
           <span id="headerAccountRoleBadge" class="role-pill-kasir">Kasir</span>
         </div>
         <div class="account-actions">
+          <button type="button" id="btnTogglePulse" onclick="togglePulseStrip()" class="account-mini-btn" title="Tampilkan / Sembunyikan Ringkasan Harian">📊 Info</button>
           <button type="button" onclick="openAccountModal()" class="account-mini-btn">⚙️ Akun</button>
           <button type="button" onclick="logoutUser()" class="account-mini-btn logout">🚪 Keluar</button>
         </div>
@@ -99,34 +97,6 @@
       </div>
     </div>
 
-    <!-- Ticker Ringkasan Harian -->
-    <div class="pulse-strip">
-      <div class="pulse-inner">
-        <div class="pulse-item">
-          <span id="pulseOmzetLabel" class="pulse-label">Omzet Hari Ini</span>
-          <span id="pulseOmzet" class="pulse-val">Rp 0</span>
-        </div>
-        <div class="pulse-item">
-          <span id="pulseCashOutLabel" class="pulse-label">Kas Keluar Hari Ini</span>
-          <span id="pulseCashOut" class="pulse-val rose">Rp 0</span>
-        </div>
-        <div id="pulseProfitItem" class="pulse-item">
-          <span class="pulse-label">Perkiraan Laba Harian</span>
-          <span id="pulseNetProfit" class="pulse-val amber">Rp 0</span>
-          <span style="font-size:10px;color:#d1fae5;font-weight:600;">Jual − Modal − Kas</span>
-        </div>
-        <div class="pulse-item">
-          <span class="pulse-label">Est. Uang Laci</span>
-          <span id="pulseDrawer" class="pulse-val">Rp 0</span>
-        </div>
-        <div id="pulseStockItem" class="pulse-item pulse-item-stock">
-          <span id="pulseStockLabel" class="pulse-label">Sisa Stok Fisik</span>
-          <span id="pulseStockQty" class="pulse-val" style="color:#86efac;">0 Karung • 0 Liter</span>
-          <span id="pulseStockVal" style="font-size:12px;color:#fde68a;font-weight:800;">Nilai: Rp 0</span>
-        </div>
-      </div>
-    </div>
-
     <!-- ==================== DESKTOP NAV ==================== -->
     <nav class="desktop-nav">
       <div class="desktop-nav-inner">
@@ -137,6 +107,34 @@
       </div>
     </nav>
   </header>
+
+  <!-- Ticker Ringkasan Harian (Ikut Scroll agar Top Bar Tidak Makan Layar HP) -->
+  <div id="pulseStripWrap" class="pulse-strip no-print">
+    <div class="pulse-inner">
+      <div class="pulse-item">
+        <span id="pulseOmzetLabel" class="pulse-label">Omzet Hari Ini</span>
+        <span id="pulseOmzet" class="pulse-val">Rp 0</span>
+      </div>
+      <div class="pulse-item">
+        <span id="pulseCashOutLabel" class="pulse-label">Kas Keluar Hari Ini</span>
+        <span id="pulseCashOut" class="pulse-val rose">Rp 0</span>
+      </div>
+      <div id="pulseProfitItem" class="pulse-item">
+        <span class="pulse-label">Perkiraan Laba Harian</span>
+        <span id="pulseNetProfit" class="pulse-val amber">Rp 0</span>
+        <span style="font-size:11px;color:#d1fae5;font-weight:600;">Jual − Modal − Kas</span>
+      </div>
+      <div class="pulse-item">
+        <span class="pulse-label">Est. Uang Laci</span>
+        <span id="pulseDrawer" class="pulse-val">Rp 0</span>
+      </div>
+      <div id="pulseStockItem" class="pulse-item pulse-item-stock">
+        <span id="pulseStockLabel" class="pulse-label">Sisa Stok Fisik</span>
+        <span id="pulseStockQty" class="pulse-val" style="color:#86efac;">0 Karung • 0 Liter</span>
+        <span id="pulseStockVal" style="font-size:12px;color:#fde68a;font-weight:800;">Nilai: Rp 0</span>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== MAIN CONTENT ==================== -->
   <main class="app-main">
@@ -1280,6 +1278,6 @@
   <!-- Toast Notifikasi -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=19"></script>
+  <script src="app.js?v=20"></script>
 </body>
 </html>

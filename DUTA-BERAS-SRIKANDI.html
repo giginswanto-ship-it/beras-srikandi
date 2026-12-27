@@ -72,72 +72,77 @@ body {
 .header-inner {
   max-width: 512px;
   margin: 0 auto;
-  padding: 10px 14px;
+  padding: 7px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .brand-wrap {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
 }
 
 .brand-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   background: rgba(255, 255, 255, 0.16);
   border: 1px solid rgba(255, 255, 255, 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
+  font-size: 16px;
   flex-shrink: 0;
 }
 
 .brand-title {
   margin: 0;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 800;
   letter-spacing: -0.01em;
   line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand-sub {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: #d1fae5;
-  font-weight: 500;
+  display: none;
 }
 
 .header-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
+  gap: 5px;
+  font-size: 11.5px;
   font-weight: 700;
-  padding: 5px 10px;
+  padding: 4px 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: #ecfdf5;
+  white-space: nowrap;
 }
 
 .status-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #4ade80;
   box-shadow: 0 0 6px #4ade80;
+  flex-shrink: 0;
 }
 
 .status-pill.offline .status-dot {
@@ -146,17 +151,28 @@ body {
 }
 
 .date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: rgba(0, 0, 0, 0.22);
   border: 1px solid rgba(255, 255, 255, 0.24);
-  padding: 5px 10px;
-  border-radius: 10px;
-  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  font-size: 12px;
   font-weight: 700;
   color: #f0fdf4;
   cursor: pointer;
-  text-align: right;
-  line-height: 1.25;
+  line-height: 1.2;
   font-family: inherit;
+  white-space: nowrap;
+}
+
+.date-chip-clock {
+  font-size: 11px;
+  color: #bbf7d0;
+  font-weight: 700;
+  padding-left: 5px;
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .date-chip:hover {
@@ -242,16 +258,18 @@ body {
   color: var(--text);
 }
 
-/* Live Daily Pulse Strip */
+/* Live Daily Pulse Strip (Scrollable di bawah Top Bar agar layar HP lega) */
 .pulse-strip {
-  background: rgba(0, 0, 0, 0.18);
+  max-width: 512px;
+  margin: 0 auto;
+  background: linear-gradient(135deg, #14532d 0%, #166534 100%);
+  color: #fff;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 2px 8px rgba(20, 83, 45, 0.14);
 }
 
 .pulse-inner {
-  max-width: 512px;
-  margin: 0 auto;
-  padding: 6px 14px 8px;
+  padding: 8px 12px 9px;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 6px 10px;
@@ -1267,22 +1285,23 @@ body.is-logged-out {
 .account-strip-inner {
   max-width: 512px;
   margin: 0 auto;
-  padding: 6px 14px;
+  padding: 5px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .account-user-info {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   min-width: 0;
+  flex: 1;
 }
 
 .account-name {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   color: #ffffff;
   white-space: nowrap;
@@ -1293,27 +1312,29 @@ body.is-logged-out {
 .role-pill-owner {
   background: #fef3c7;
   color: #92400e;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
-  padding: 3px 9px;
+  padding: 2px 7px;
   border-radius: 999px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .role-pill-kasir {
   background: #dcfce7;
   color: #166534;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
-  padding: 3px 9px;
+  padding: 2px 7px;
   border-radius: 999px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .account-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
@@ -1322,12 +1343,13 @@ body.is-logged-out {
   border: 1px solid rgba(255, 255, 255, 0.26);
   color: #ffffff;
   border-radius: 8px;
-  padding: 5px 10px;
-  font-size: 12.5px;
+  padding: 4px 8px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
   font-family: inherit;
-  min-height: 30px;
+  min-height: 28px;
+  white-space: nowrap;
 }
 
 .account-mini-btn.logout {
@@ -1439,37 +1461,35 @@ body {
   <!-- ==================== APP SHELL (TAMPIL SETELAH LOGIN) ==================== -->
   <div id="appShell" class="hidden">
 
-  <!-- ==================== HEADER ==================== -->
+  <!-- ==================== HEADER (RAMPING & HEMAT RUANG LAYAR HP) ==================== -->
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-wrap">
         <div class="brand-logo">🌾</div>
-        <div>
-          <h1 class="brand-title">DUTA BERAS SRIKANDI</h1>
-          <p class="brand-sub">Kasir Ecer/Karung • Kas Keluar Harian • Rekap & Perkiraan Laba</p>
-        </div>
+        <h1 class="brand-title">DUTA BERAS SRIKANDI</h1>
       </div>
       <div class="header-right">
         <span id="connectionPill" class="status-pill" title="Status Database">
           <span class="status-dot"></span>
-          <span id="connectionText">Tersimpan di HP</span>
+          <span id="connectionText">HP</span>
         </span>
         <button type="button" id="headerDateBtn" onclick="toggleGlobalDateBar()" class="date-chip" title="Klik untuk ubah tanggal aktif">
-          <div id="headerDate">📅 -</div>
-          <div id="headerClock" style="font-size:10px;color:#bbf7d0;font-weight:700;">--:--:--</div>
+          <span id="headerDate">📅 -</span>
+          <span id="headerClock" class="date-chip-clock">--:--</span>
         </button>
       </div>
     </div>
 
-    <!-- Bar Akun Aktif (Multi Akun: Kasir / Owner Toko) -->
+    <!-- Bar Akun Aktif (Ringkas 1 Baris) -->
     <div class="account-strip no-print">
       <div class="account-strip-inner">
         <div class="account-user-info">
-          <span id="headerAccountIcon" style="font-size:15px;">👤</span>
+          <span id="headerAccountIcon" style="font-size:14px;">👤</span>
           <span id="headerAccountName" class="account-name">-</span>
           <span id="headerAccountRoleBadge" class="role-pill-kasir">Kasir</span>
         </div>
         <div class="account-actions">
+          <button type="button" id="btnTogglePulse" onclick="togglePulseStrip()" class="account-mini-btn" title="Tampilkan / Sembunyikan Ringkasan Harian">📊 Info</button>
           <button type="button" onclick="openAccountModal()" class="account-mini-btn">⚙️ Akun</button>
           <button type="button" onclick="logoutUser()" class="account-mini-btn logout">🚪 Keluar</button>
         </div>
@@ -1494,34 +1514,6 @@ body {
       </div>
     </div>
 
-    <!-- Ticker Ringkasan Harian -->
-    <div class="pulse-strip">
-      <div class="pulse-inner">
-        <div class="pulse-item">
-          <span id="pulseOmzetLabel" class="pulse-label">Omzet Hari Ini</span>
-          <span id="pulseOmzet" class="pulse-val">Rp 0</span>
-        </div>
-        <div class="pulse-item">
-          <span id="pulseCashOutLabel" class="pulse-label">Kas Keluar Hari Ini</span>
-          <span id="pulseCashOut" class="pulse-val rose">Rp 0</span>
-        </div>
-        <div id="pulseProfitItem" class="pulse-item">
-          <span class="pulse-label">Perkiraan Laba Harian</span>
-          <span id="pulseNetProfit" class="pulse-val amber">Rp 0</span>
-          <span style="font-size:10px;color:#d1fae5;font-weight:600;">Jual − Modal − Kas</span>
-        </div>
-        <div class="pulse-item">
-          <span class="pulse-label">Est. Uang Laci</span>
-          <span id="pulseDrawer" class="pulse-val">Rp 0</span>
-        </div>
-        <div id="pulseStockItem" class="pulse-item pulse-item-stock">
-          <span id="pulseStockLabel" class="pulse-label">Sisa Stok Fisik</span>
-          <span id="pulseStockQty" class="pulse-val" style="color:#86efac;">0 Karung • 0 Liter</span>
-          <span id="pulseStockVal" style="font-size:12px;color:#fde68a;font-weight:800;">Nilai: Rp 0</span>
-        </div>
-      </div>
-    </div>
-
     <!-- ==================== DESKTOP NAV ==================== -->
     <nav class="desktop-nav">
       <div class="desktop-nav-inner">
@@ -1532,6 +1524,34 @@ body {
       </div>
     </nav>
   </header>
+
+  <!-- Ticker Ringkasan Harian (Ikut Scroll agar Top Bar Tidak Makan Layar HP) -->
+  <div id="pulseStripWrap" class="pulse-strip no-print">
+    <div class="pulse-inner">
+      <div class="pulse-item">
+        <span id="pulseOmzetLabel" class="pulse-label">Omzet Hari Ini</span>
+        <span id="pulseOmzet" class="pulse-val">Rp 0</span>
+      </div>
+      <div class="pulse-item">
+        <span id="pulseCashOutLabel" class="pulse-label">Kas Keluar Hari Ini</span>
+        <span id="pulseCashOut" class="pulse-val rose">Rp 0</span>
+      </div>
+      <div id="pulseProfitItem" class="pulse-item">
+        <span class="pulse-label">Perkiraan Laba Harian</span>
+        <span id="pulseNetProfit" class="pulse-val amber">Rp 0</span>
+        <span style="font-size:11px;color:#d1fae5;font-weight:600;">Jual − Modal − Kas</span>
+      </div>
+      <div class="pulse-item">
+        <span class="pulse-label">Est. Uang Laci</span>
+        <span id="pulseDrawer" class="pulse-val">Rp 0</span>
+      </div>
+      <div id="pulseStockItem" class="pulse-item pulse-item-stock">
+        <span id="pulseStockLabel" class="pulse-label">Sisa Stok Fisik</span>
+        <span id="pulseStockQty" class="pulse-val" style="color:#86efac;">0 Karung • 0 Liter</span>
+        <span id="pulseStockVal" style="font-size:12px;color:#fde68a;font-weight:800;">Nilai: Rp 0</span>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== MAIN CONTENT ==================== -->
   <main class="app-main">
@@ -3033,7 +3053,7 @@ function setConnectionStatus() {
   const pill = document.getElementById('connectionPill');
   const txt = document.getElementById('connectionText');
   if (pill) pill.classList.remove('offline');
-  if (txt) txt.textContent = 'Tersimpan di HP';
+  if (txt) txt.textContent = 'HP';
 }
 
 // =============================================================================
@@ -3996,12 +4016,23 @@ function toggleGlobalDateBar() {
   if (inp) inp.value = activeDate;
 }
 
+function togglePulseStrip() {
+  const strip = document.getElementById('pulseStripWrap');
+  const btn = document.getElementById('btnTogglePulse');
+  if (!strip) return;
+  const isHidden = strip.classList.toggle('hidden');
+  if (btn) btn.textContent = isHidden ? '📊 Info ▾' : '📊 Info';
+}
+
 function syncAllDateInputs() {
   const todayStr = getLocalDateStr();
   const isToday = activeDate === todayStr;
 
   const hDate = document.getElementById('headerDate');
-  if (hDate) hDate.textContent = '📅 ' + formatDateId(activeDate);
+  if (hDate) {
+    const shortLbl = parseDateLocal(activeDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    hDate.textContent = '📅 ' + shortLbl;
+  }
 
   ['activeDateInput', 'kasirDateInput', 'kasDateInput', 'buyDateInput', 'openBagDateInput'].forEach(id => {
     const el = document.getElementById(id);
@@ -4064,8 +4095,7 @@ function startLiveClock() {
     if (clockEl) {
       const hh = String(now.getHours()).padStart(2, '0');
       const mm = String(now.getMinutes()).padStart(2, '0');
-      const ss = String(now.getSeconds()).padStart(2, '0');
-      clockEl.textContent = `🕒 ${hh}:${mm}:${ss}`;
+      clockEl.textContent = `${hh}:${mm}`;
     }
     const sysToday = getLocalDateStr(now);
     if (sysToday !== lastSystemToday) {

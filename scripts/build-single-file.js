@@ -46,7 +46,7 @@ js = js.replace(
   const pill = document.getElementById('connectionPill');
   const txt = document.getElementById('connectionText');
   if (pill) pill.classList.remove('offline');
-  if (txt) txt.textContent = 'Tersimpan di HP';
+  if (txt) txt.textContent = 'HP';
 }`
 );
 
@@ -58,7 +58,7 @@ html = html.replace(
 
 html = html.replace(
   /<span id="connectionText">[^<]*<\/span>/,
-  `<span id="connectionText">Tersimpan di HP</span>`
+  `<span id="connectionText">HP</span>`
 );
 
 html = html.replace(

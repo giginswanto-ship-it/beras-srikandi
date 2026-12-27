@@ -356,10 +356,10 @@ function setConnectionStatus(online) {
   const txt = document.getElementById('connectionText');
   if (online) {
     pill.classList.remove('offline');
-    txt.textContent = 'Database Server';
+    txt.textContent = 'Server';
   } else {
     pill.classList.add('offline');
-    txt.textContent = 'Mode Offline Lokal';
+    txt.textContent = 'Offline';
   }
 }
 
@@ -1323,12 +1323,23 @@ function toggleGlobalDateBar() {
   if (inp) inp.value = activeDate;
 }
 
+function togglePulseStrip() {
+  const strip = document.getElementById('pulseStripWrap');
+  const btn = document.getElementById('btnTogglePulse');
+  if (!strip) return;
+  const isHidden = strip.classList.toggle('hidden');
+  if (btn) btn.textContent = isHidden ? '📊 Info ▾' : '📊 Info';
+}
+
 function syncAllDateInputs() {
   const todayStr = getLocalDateStr();
   const isToday = activeDate === todayStr;
 
   const hDate = document.getElementById('headerDate');
-  if (hDate) hDate.textContent = '📅 ' + formatDateId(activeDate);
+  if (hDate) {
+    const shortLbl = parseDateLocal(activeDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    hDate.textContent = '📅 ' + shortLbl;
+  }
 
   ['activeDateInput', 'kasirDateInput', 'kasDateInput', 'buyDateInput', 'openBagDateInput'].forEach(id => {
     const el = document.getElementById(id);
@@ -1391,8 +1402,7 @@ function startLiveClock() {
     if (clockEl) {
       const hh = String(now.getHours()).padStart(2, '0');
       const mm = String(now.getMinutes()).padStart(2, '0');
-      const ss = String(now.getSeconds()).padStart(2, '0');
-      clockEl.textContent = `🕒 ${hh}:${mm}:${ss}`;
+      clockEl.textContent = `${hh}:${mm}`;
     }
     const sysToday = getLocalDateStr(now);
     if (sysToday !== lastSystemToday) {
