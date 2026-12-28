@@ -140,6 +140,7 @@ function sanitizeStateForKasir(db) {
     icihTransfers: db.icihTransfers || [],
     icihPayments: [],
     cashOuts: db.cashOuts || [],
+    stockCashRequests: db.stockCashRequests || [],
     dailyCashOpenings: db.dailyCashOpenings || {},
     dailyStockSnapshots: {},
     expenseCategories: EXPENSE_CATEGORIES,
@@ -256,6 +257,7 @@ const DEFAULT_DB = {
   icihTransfers: [],
   icihPayments: [],
   cashOuts: [],
+  stockCashRequests: [],
   dailyCashOpenings: {},
   dailyStockSnapshots: {},
   authSecret: crypto.randomBytes(24).toString('hex'),
@@ -598,6 +600,7 @@ function normalizeDb(data) {
     icihTransfers: Array.isArray(data.icihTransfers) ? data.icihTransfers : [],
     icihPayments: Array.isArray(data.icihPayments) ? data.icihPayments : [],
     cashOuts: Array.isArray(data.cashOuts) ? data.cashOuts : [],
+    stockCashRequests: Array.isArray(data.stockCashRequests) ? data.stockCashRequests : [],
     dailyCashOpenings: data.dailyCashOpenings && typeof data.dailyCashOpenings === 'object'
       ? data.dailyCashOpenings
       : {},
@@ -1933,6 +1936,72 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
+    // --- Permintaan Izin Belanja Stok Pakai Uang Tunai Laci (Kasir -> Owner Bu Kartika) ---
+    if (pathname === '/api/stock-cash-requests' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const db = readDb();
+      const amount = Math.max(0, Math.round(Number(body.amount) || 0));
+      const note = String(body.note || '').trim();
+      const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : getLocalDateStr();
+      const requester = authUser ? authUser.username : 'Kasir';
+
+      const reqEntry = {
+        id: 'IZN-' + Date.now(),
+        date: dateStr,
+        timestamp: body.timestamp || getLocalTimeStr(),
+        requestedBy: requester,
+        requestedById: authUser ? authUser.id : '',
+        amount,
+        note: note || 'Permintaan belanja stok pakai uang tunai laci',
+        status: 'pending',
+        decidedBy: '',
+        decidedAt: '',
+        decisionNote: '',
+        usedCashOutId: null
+      };
+
+      db.stockCashRequests.unshift(reqEntry);
+      writeDb(db);
+      return sendJson(res, 201, { request: reqEntry, stockCashRequests: db.stockCashRequests });
+    }
+
+    if (pathname.startsWith('/api/stock-cash-requests/') && pathname.endsWith('/decide') && req.method === 'POST') {
+      if (denyIfNotOwner()) return;
+      const id = decodeURIComponent(pathname.slice('/api/stock-cash-requests/'.length, -'/decide'.length));
+      const body = await parseJsonBody(req);
+      const decision = body.decision === 'approved' ? 'approved' : (body.decision === 'rejected' ? 'rejected' : '');
+      if (!decision) {
+        return sendJson(res, 400, { error: 'Keputusan harus approved (Ya Diizinkan) atau rejected (Tidak Diizinkan)' });
+      }
+      const db = readDb();
+      const target = (db.stockCashRequests || []).find(r => r.id === id);
+      if (!target) return sendJson(res, 404, { error: 'Permintaan izin tidak ditemukan' });
+
+      target.status = decision;
+      target.decidedBy = authUser ? authUser.username : 'Owner';
+      target.decidedAt = getLocalTimeStr();
+      target.decisionNote = String(body.decisionNote || '').trim();
+
+      writeDb(db);
+      return sendJson(res, 200, { request: target, stockCashRequests: db.stockCashRequests });
+    }
+
+    if (pathname.startsWith('/api/stock-cash-requests/') && req.method === 'DELETE') {
+      const id = decodeURIComponent(pathname.slice('/api/stock-cash-requests/'.length));
+      const db = readDb();
+      const target = (db.stockCashRequests || []).find(r => r.id === id);
+      if (!target) return sendJson(res, 404, { error: 'Permintaan izin tidak ditemukan' });
+      if (!isOwner) {
+        const isOwn = target.requestedById === authUser.id || target.requestedBy === authUser.username;
+        if (!isOwn || target.status !== 'pending') {
+          return sendJson(res, 403, { error: 'Hanya dapat membatalkan permintaan izin Anda yang masih menunggu' });
+        }
+      }
+      db.stockCashRequests = (db.stockCashRequests || []).filter(r => r.id !== id);
+      writeDb(db);
+      return sendJson(res, 200, { ok: true, stockCashRequests: db.stockCashRequests });
+    }
+
     // --- Daily Cash Outs (Uang Keluar Kas Harian) ---
     if (pathname === '/api/cashouts' && req.method === 'POST') {
       const body = await parseJsonBody(req);
@@ -1947,6 +2016,23 @@ const server = http.createServer(async (req, res) => {
       const dateStr = body.date || getLocalDateStr();
 
       const db = readDb();
+      let approvedReq = null;
+      if (!isOwner && catMeta.id === 'belanja_stok') {
+        const reqList = db.stockCashRequests || [];
+        approvedReq = (body.approvalRequestId
+          ? reqList.find(r => r.id === body.approvalRequestId && r.status === 'approved')
+          : null)
+          || reqList.find(r =>
+            r.status === 'approved' &&
+            (r.requestedById === authUser.id || String(r.requestedBy || '').toLowerCase() === String(authUser.username || '').toLowerCase())
+          );
+        if (!approvedReq) {
+          return sendJson(res, 403, {
+            error: 'Minta Izin ke Bu Kartika Terlebih dahulu ya! Belanja Stok Tunai hanya bisa dilakukan setelah diizinkan Owner.'
+          });
+        }
+      }
+
       const entry = {
         id: 'KAS-' + Date.now(),
         date: dateStr,
@@ -1955,11 +2041,21 @@ const server = http.createServer(async (req, res) => {
         affectsProfit,
         amount,
         note,
-        cashierName: authUser ? authUser.username : ''
+        cashierName: authUser ? authUser.username : '',
+        ...(approvedReq ? { approvalRequestId: approvedReq.id, approvedBy: approvedReq.decidedBy || 'Bu Kartika' } : {})
       };
+      if (approvedReq) {
+        approvedReq.status = 'used';
+        approvedReq.usedCashOutId = entry.id;
+        approvedReq.usedAt = getLocalTimeStr();
+      }
       db.cashOuts.unshift(entry);
       writeDb(db);
-      return sendJson(res, 201, { cashOut: entry, recap: isOwner ? computeDailyRecap(db, dateStr) : null });
+      return sendJson(res, 201, {
+        cashOut: entry,
+        stockCashRequests: db.stockCashRequests,
+        recap: isOwner ? computeDailyRecap(db, dateStr) : null
+      });
     }
 
     if (pathname.startsWith('/api/cashouts/') && req.method === 'PUT') {
@@ -1976,6 +2072,23 @@ const server = http.createServer(async (req, res) => {
       if (!note) return sendJson(res, 400, { error: 'Keterangan pengeluaran wajib diisi' });
 
       const catMeta = EXPENSE_CATEGORIES.find(c => c.id === category) || EXPENSE_CATEGORIES[0];
+      if (!isOwner && catMeta.id === 'belanja_stok' && entry.category !== 'belanja_stok') {
+        const reqList = db.stockCashRequests || [];
+        const approvedReq = reqList.find(r =>
+          r.status === 'approved' &&
+          (r.requestedById === authUser.id || String(r.requestedBy || '').toLowerCase() === String(authUser.username || '').toLowerCase())
+        );
+        if (!approvedReq) {
+          return sendJson(res, 403, {
+            error: 'Minta Izin ke Bu Kartika Terlebih dahulu ya! Tidak bisa mengubah ke Belanja Stok Tunai tanpa izin Owner.'
+          });
+        }
+        approvedReq.status = 'used';
+        approvedReq.usedCashOutId = entry.id;
+        approvedReq.usedAt = getLocalTimeStr();
+        entry.approvalRequestId = approvedReq.id;
+        entry.approvedBy = approvedReq.decidedBy || 'Bu Kartika';
+      }
       const affectsProfit = typeof body.affectsProfit === 'boolean' ? body.affectsProfit : catMeta.affectsProfit;
       const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : entry.date;
 

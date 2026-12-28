@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DUTA BERAS SRIKANDI — Kasir, Kas Harian & Rekap Laba</title>
-  <link rel="stylesheet" href="styles.css?v=18" />
+  <link rel="stylesheet" href="styles.css?v=19" />
 </head>
 <body class="is-logged-out">
 
@@ -141,6 +141,21 @@
 
   <!-- ==================== MAIN CONTENT ==================== -->
   <main class="app-main">
+
+    <!-- BANNER PERMINTAAN IZIN BELANJA STOK TUNAI (KHUSUS OWNER BU KARTIKA) -->
+    <div id="ownerStockRequestBanner" class="perm-owner-banner hidden no-print">
+      <div class="perm-owner-head">
+        <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+          <span style="font-size:20px;">🔔</span>
+          <div>
+            <div style="font-size:14.5px;font-weight:900;color:#92400e;line-height:1.2;">Permintaan Belanja Stok Pakai Uang Tunai Laci</div>
+            <div style="font-size:12px;font-weight:600;color:#78350f;">Kasir menunggu persetujuan Bu Kartika</div>
+          </div>
+        </div>
+        <span id="ownerStockReqCountBadge" class="badge badge-danger">0 menunggu</span>
+      </div>
+      <div id="ownerStockReqList" class="list-stack" style="margin-top:10px;"></div>
+    </div>
 
     <!-- ============================================================ -->
     <!-- TAB 1: KASIR PENJUALAN                                       -->
@@ -405,6 +420,7 @@
 
               <div class="field">
                 <label class="field-label">Kategori Pengeluaran</label>
+                <div id="kasirStockPermBanner" class="hidden" style="margin-bottom:10px;"></div>
                 <div id="expenseCategoryGrid" class="cat-grid"></div>
                 <div id="expenseImpactHint" class="helper-text" style="margin-top:6px;font-weight:700;color:var(--brand-dark);"></div>
               </div>
@@ -1556,9 +1572,64 @@
     </div>
   </div>
 
+  <!-- ==================== POPUP MINTA IZIN KE BU KARTIKA (BELANJA STOK TUNAI) ==================== -->
+  <div id="stockPermRequestModal" class="modal-backdrop hidden" style="z-index:72;">
+    <div class="modal-panel" style="max-width:440px;">
+      <div style="text-align:center;margin-bottom:12px;">
+        <div style="width:58px;height:58px;margin:0 auto 8px;border-radius:16px;background:var(--accent-light);border:2px solid #f59e0b;display:flex;align-items:center;justify-content:center;font-size:30px;">🙏</div>
+        <h3 style="margin:0;font-size:19px;font-weight:900;color:#92400e;line-height:1.28;">Minta Izin ke Bu Kartika Terlebih dahulu ya</h3>
+        <p style="margin:6px 0 0;font-size:13px;font-weight:600;color:var(--text-soft);line-height:1.4;">
+          Belanja stok pakai uang tunai laci hanya bisa dilakukan jika <b>Bu Kartika (Owner)</b> sudah menekan tombol <b>"Ya Diizinkan"</b>.
+        </p>
+      </div>
+
+      <div id="stockPermModalStatusBox" class="hidden" style="margin-bottom:12px;"></div>
+
+      <div class="field">
+        <label class="field-label" for="reqStockCashAmount">Perkiraan Nominal Belanja (Rp)</label>
+        <input type="number" id="reqStockCashAmount" class="input input-lg" step="1000" placeholder="Misal: 350000" />
+      </div>
+
+      <div class="field" style="margin-bottom:14px;">
+        <label class="field-label" for="reqStockCashNote">Keperluan / Keterangan Belanja</label>
+        <input type="text" id="reqStockCashNote" class="input" placeholder="Misal: Beli 2 karung beras Setra Ramos" />
+      </div>
+
+      <div class="stack" style="gap:8px;">
+        <button type="button" id="btnSendStockPermReq" onclick="submitStockCashRequest()" class="btn btn-amber btn-block">📨 Kirim Permintaan Izin ke Bu Kartika</button>
+        <button type="button" onclick="closeStockPermRequestModal()" class="btn btn-soft btn-block">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== POPUP NOTIFIKASI PERMINTAAN MASUK (KHUSUS OWNER BU KARTIKA) ==================== -->
+  <div id="ownerStockPermModal" class="modal-backdrop hidden" style="z-index:74;">
+    <div class="modal-panel" style="max-width:450px;">
+      <div style="text-align:center;margin-bottom:12px;">
+        <div style="width:58px;height:58px;margin:0 auto 8px;border-radius:16px;background:var(--danger-light);border:2px solid #ef4444;display:flex;align-items:center;justify-content:center;font-size:28px;">🔔</div>
+        <h3 style="margin:0;font-size:18.5px;font-weight:900;color:#991b1b;line-height:1.25;">Permintaan Belanja Stok Pakai Uang Tunai Laci</h3>
+        <p style="margin:5px 0 0;font-size:13px;font-weight:600;color:var(--text-soft);">Konfirmasi persetujuan Owner (Bu Kartika)</p>
+      </div>
+
+      <div id="ownerStockPermModalBody" style="background:var(--accent-soft);border:1.5px solid #f59e0b;border-radius:12px;padding:12px;margin-bottom:12px;"></div>
+
+      <div class="field" style="margin-bottom:14px;">
+        <label class="field-label" for="ownerDecisionNoteInput">Catatan Owner (Opsional)</label>
+        <input type="text" id="ownerDecisionNoteInput" class="input" placeholder="Misal: Silakan beli 1 karung saja / Pakai transfer" />
+      </div>
+
+      <input type="hidden" id="ownerActivePermId" />
+      <div class="grid-2" style="margin-bottom:8px;">
+        <button type="button" onclick="decideStockCashRequestFromModal('approved')" class="btn btn-brand">✅ Ya Diizinkan</button>
+        <button type="button" onclick="decideStockCashRequestFromModal('rejected')" class="btn btn-danger">❌ Tidak Diizinkan</button>
+      </div>
+      <button type="button" onclick="closeOwnerStockPermModal()" class="btn btn-soft btn-sm btn-block">Tutup Sementara</button>
+    </div>
+  </div>
+
   <!-- Toast Notifikasi -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=32"></script>
+  <script src="app.js?v=33"></script>
 </body>
 </html>

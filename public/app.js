@@ -166,6 +166,7 @@ const DEFAULT_STATE = {
   icihTransfers: [],
   icihPayments: [],
   cashOuts: [],
+  stockCashRequests: [],
   dailyCashOpenings: {},
   dailyStockSnapshots: {}
 };
@@ -321,6 +322,7 @@ function saveLocalCache() {
       icihTransfers: state.icihTransfers || [],
       icihPayments: state.icihPayments || [],
       cashOuts: state.cashOuts,
+      stockCashRequests: state.stockCashRequests || [],
       dailyCashOpenings: state.dailyCashOpenings,
       dailyStockSnapshots: state.dailyStockSnapshots
     }));
@@ -559,6 +561,7 @@ function computeStateFingerprint(s) {
   const lastSaleId = (s.sales && s.sales[0]) ? s.sales[0].id : '';
   const lastCashId = (s.cashOuts && s.cashOuts[0]) ? s.cashOuts[0].id : '';
   const lastOpenId = (s.bagOpens && s.bagOpens[0]) ? s.bagOpens[0].id : '';
+  const reqSig = (s.stockCashRequests || []).map(r => `${r.id}:${r.status}`).join('|');
   return [
     bagsSig,
     retailSig,
@@ -570,13 +573,16 @@ function computeStateFingerprint(s) {
     lastOpenId,
     (s.purchases || []).length,
     (s.icihTransfers || []).length,
-    (s.icihPayments || []).length
+    (s.icihPayments || []).length,
+    reqSig
   ].join('#');
 }
 
 let liveSyncIntervalId = null;
 let isSyncingState = false;
 let lastStateFingerprint = '';
+const seenOwnerPermModalIds = new Set();
+const seenKasirDecisionIds = new Set();
 
 function loadLocalCache() {
   try {
@@ -608,6 +614,7 @@ function loadLocalCache() {
           icihTransfers: Array.isArray(parsed.icihTransfers) ? parsed.icihTransfers : [],
           icihPayments: Array.isArray(parsed.icihPayments) ? parsed.icihPayments : [],
           cashOuts: Array.isArray(parsed.cashOuts) ? parsed.cashOuts : [],
+          stockCashRequests: Array.isArray(parsed.stockCashRequests) ? parsed.stockCashRequests : [],
           dailyCashOpenings: parsed.dailyCashOpenings || {},
           dailyStockSnapshots: parsed.dailyStockSnapshots || {}
         };
@@ -700,6 +707,7 @@ async function syncStateFromServer(options = {}) {
         icihTransfers: Array.isArray(data.icihTransfers) ? data.icihTransfers : [],
         icihPayments: Array.isArray(data.icihPayments) ? data.icihPayments : [],
         cashOuts: Array.isArray(data.cashOuts) ? data.cashOuts : [],
+        stockCashRequests: Array.isArray(data.stockCashRequests) ? data.stockCashRequests : [],
         dailyCashOpenings: data.dailyCashOpenings || {},
         dailyStockSnapshots: data.dailyStockSnapshots || {}
       };
@@ -877,6 +885,9 @@ function logoutUser(silent = false) {
   managedUsers = [];
   cart = [];
   lastStateFingerprint = '';
+  seenOwnerPermModalIds.clear();
+  seenKasirDecisionIds.clear();
+  selectedExpenseCat = 'operasional';
   saveAuthSession(null);
   closeAccountModal();
   document.getElementById('receiptModal')?.classList.add('hidden');
@@ -886,6 +897,8 @@ function logoutUser(silent = false) {
   document.getElementById('tierModal')?.classList.add('hidden');
   document.getElementById('cashOutModal')?.classList.add('hidden');
   document.getElementById('openBagEditModal')?.classList.add('hidden');
+  document.getElementById('stockPermRequestModal')?.classList.add('hidden');
+  document.getElementById('ownerStockPermModal')?.classList.add('hidden');
   showLoginScreen(silent ? 'Sesi login berakhir, silakan masuk kembali.' : '');
   if (!silent) showToast('Berhasil keluar dari akun');
 }
@@ -1867,6 +1880,7 @@ function switchTab(tab) {
 
 function refreshLiveDashboardViews() {
   renderHeaderPulse();
+  renderStockCashPermissionsUI();
   populateRiceSelects();
   renderKasirRetailTiers();
   updateKasirCalc();
@@ -2789,13 +2803,344 @@ function closeReceiptModal() {
 }
 
 // =============================================================================
+// PERSETUJUAN BELANJA STOK PAKAI UANG TUNAI LACI (KASIR <-> OWNER BU KARTIKA)
+// =============================================================================
+function getOwnStockCashRequests() {
+  const list = Array.isArray(state.stockCashRequests) ? state.stockCashRequests : [];
+  if (!currentUser) return [];
+  const uId = currentUser.id;
+  const uName = String(currentUser.username || '').toLowerCase();
+  return list.filter(r =>
+    r.requestedById === uId || String(r.requestedBy || '').toLowerCase() === uName
+  );
+}
+
+function getActiveApprovedStockCashRequest() {
+  return getOwnStockCashRequests().find(r => r.status === 'approved') || null;
+}
+
+function getActivePendingStockCashRequest() {
+  return getOwnStockCashRequests().find(r => r.status === 'pending') || null;
+}
+
+function getPendingStockCashRequestsForOwner() {
+  return (state.stockCashRequests || []).filter(r => r.status === 'pending');
+}
+
+function renderStockCashPermissionsUI() {
+  const ownerBanner = document.getElementById('ownerStockRequestBanner');
+  const ownerList = document.getElementById('ownerStockReqList');
+  const ownerCount = document.getElementById('ownerStockReqCountBadge');
+  const kasirBanner = document.getElementById('kasirStockPermBanner');
+
+  if (!currentUser) {
+    ownerBanner?.classList.add('hidden');
+    kasirBanner?.classList.add('hidden');
+    return;
+  }
+
+  if (isOwnerUser()) {
+    kasirBanner?.classList.add('hidden');
+    const pending = getPendingStockCashRequestsForOwner();
+    if (ownerBanner) ownerBanner.classList.toggle('hidden', pending.length === 0);
+    if (ownerCount) ownerCount.textContent = `${pending.length} menunggu`;
+    if (ownerList) {
+      ownerList.innerHTML = pending.map(r => `
+        <div class="perm-req-item">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+              <span style="font-size:14px;font-weight:800;color:var(--text);">👤 ${escapeHtml(r.requestedBy || 'Kasir')}</span>
+              <span class="badge badge-amber">${escapeHtml(r.date || '')} • ${escapeHtml(r.timestamp || '')}</span>
+            </div>
+            <div style="font-size:13.5px;font-weight:700;color:var(--text-soft);margin-top:4px;">${escapeHtml(r.note || 'Belanja stok pakai uang tunai laci')}</div>
+            ${Number(r.amount) > 0 ? `<div style="font-size:16px;font-weight:900;color:var(--danger);margin-top:3px;">Perkiraan: ${formatRp(r.amount)}</div>` : ''}
+          </div>
+          <div class="grid-2">
+            <button type="button" onclick="decideStockCashRequest('${escapeHtml(r.id)}', 'approved')" class="btn btn-brand btn-sm">✅ Ya Diizinkan</button>
+            <button type="button" onclick="decideStockCashRequest('${escapeHtml(r.id)}', 'rejected')" class="btn btn-danger btn-sm">❌ Tidak Diizinkan</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Tampilkan popup otomatis 1x untuk permintaan baru yang masuk ke akun Bu Kartika
+    const unseen = pending.find(r => !seenOwnerPermModalIds.has(r.id));
+    if (unseen) {
+      seenOwnerPermModalIds.add(unseen.id);
+      const modalEl = document.getElementById('ownerStockPermModal');
+      if (modalEl && modalEl.classList.contains('hidden')) {
+        openOwnerStockPermModal(unseen);
+      }
+    }
+    return;
+  }
+
+  // Akun Kasir: tampilkan status izin terbaru
+  ownerBanner?.classList.add('hidden');
+  if (!kasirBanner) return;
+
+  const approved = getActiveApprovedStockCashRequest();
+  const pending = getActivePendingStockCashRequest();
+  const latestOwn = getOwnStockCashRequests()[0] || null;
+
+  // Beri notifikasi toast sekali saat keputusan Bu Kartika baru masuk
+  if (latestOwn && (latestOwn.status === 'approved' || latestOwn.status === 'rejected')) {
+    const decKey = `${latestOwn.id}:${latestOwn.status}`;
+    if (!seenKasirDecisionIds.has(decKey)) {
+      seenKasirDecisionIds.add(decKey);
+      if (latestOwn.status === 'approved') {
+        showToast('✅ Bu Kartika mengizinkan Belanja Stok Tunai!');
+      } else if (latestOwn.status === 'rejected') {
+        showToast('❌ Belanja Stok Tunai Tidak Diizinkan oleh Bu Kartika');
+      }
+    }
+  }
+
+  if (approved) {
+    kasirBanner.classList.remove('hidden');
+    kasirBanner.innerHTML = `
+      <div class="perm-status-box approved">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span>✅ <b>Ya Diizinkan oleh Bu Kartika</b> (${escapeHtml(approved.decidedAt || '')})</span>
+          <button type="button" onclick="useApprovedStockCashRequest()" class="btn btn-brand btn-xs">📦 Pakai Izin Ini</button>
+        </div>
+        <div style="font-size:12px;margin-top:4px;opacity:0.9;">
+          ${approved.amount > 0 ? `Perkiraan ${formatRp(approved.amount)} • ` : ''}${escapeHtml(approved.note || '')}${approved.decisionNote ? ` • Catatan: "${escapeHtml(approved.decisionNote)}"` : ''}
+        </div>
+      </div>
+    `;
+  } else if (pending) {
+    kasirBanner.classList.remove('hidden');
+    kasirBanner.innerHTML = `
+      <div class="perm-status-box pending">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span>⏳ <b>Menunggu Izin Bu Kartika...</b> (${escapeHtml(pending.timestamp || '')})</span>
+          <button type="button" onclick="cancelStockCashRequest('${escapeHtml(pending.id)}')" class="btn btn-danger-soft btn-xs">Batalkan</button>
+        </div>
+        <div style="font-size:12px;margin-top:4px;">
+          ${pending.amount > 0 ? `Perkiraan ${formatRp(pending.amount)} • ` : ''}${escapeHtml(pending.note || '')}
+        </div>
+      </div>
+    `;
+  } else if (latestOwn && latestOwn.status === 'rejected') {
+    kasirBanner.classList.remove('hidden');
+    kasirBanner.innerHTML = `
+      <div class="perm-status-box rejected">
+        <div>❌ <b>Tidak Diizinkan oleh Bu Kartika</b> (${escapeHtml(latestOwn.decidedAt || '')})</div>
+        <div style="font-size:12px;margin-top:3px;">
+          ${escapeHtml(latestOwn.note || '')}${latestOwn.decisionNote ? ` • Catatan: "${escapeHtml(latestOwn.decisionNote)}"` : ''}
+        </div>
+      </div>
+    `;
+  } else {
+    kasirBanner.classList.add('hidden');
+    kasirBanner.innerHTML = '';
+  }
+
+  // Jika Kasir sedang memilih belanja_stok tapi izin sudah tidak ada (misal baru dipakai/ditolak), kembalikan ke operasional
+  if (selectedExpenseCat === 'belanja_stok' && !approved) {
+    selectedExpenseCat = 'operasional';
+  }
+}
+
+function openStockPermRequestModal() {
+  const modal = document.getElementById('stockPermRequestModal');
+  if (!modal) return;
+
+  const amtEl = document.getElementById('reqStockCashAmount');
+  const noteEl = document.getElementById('reqStockCashNote');
+  const statusBox = document.getElementById('stockPermModalStatusBox');
+  const curAmt = document.getElementById('cashOutAmountInput')?.value || '';
+  const curNote = document.getElementById('cashOutNoteInput')?.value || '';
+  if (amtEl) amtEl.value = curAmt;
+  if (noteEl) noteEl.value = curNote;
+
+  const pending = getActivePendingStockCashRequest();
+  const latestOwn = getOwnStockCashRequests()[0] || null;
+  if (statusBox) {
+    if (pending) {
+      statusBox.classList.remove('hidden');
+      statusBox.innerHTML = `<div class="perm-status-box pending">⏳ Anda sudah mengirim permintaan pada ${escapeHtml(pending.timestamp || '')}. Sedang menunggu Bu Kartika klik <b>"Ya Diizinkan"</b>.</div>`;
+    } else if (latestOwn && latestOwn.status === 'rejected') {
+      statusBox.classList.remove('hidden');
+      statusBox.innerHTML = `<div class="perm-status-box rejected">❌ Permintaan sebelumnya <b>Tidak Diizinkan</b> oleh Bu Kartika${latestOwn.decisionNote ? ` ("${escapeHtml(latestOwn.decisionNote)}")` : ''}.</div>`;
+    } else {
+      statusBox.classList.add('hidden');
+      statusBox.innerHTML = '';
+    }
+  }
+
+  modal.classList.remove('hidden');
+}
+
+function closeStockPermRequestModal() {
+  document.getElementById('stockPermRequestModal')?.classList.add('hidden');
+}
+
+async function submitStockCashRequest() {
+  const amount = Math.max(0, Math.round(parseFloat(document.getElementById('reqStockCashAmount')?.value) || 0));
+  const note = (document.getElementById('reqStockCashNote')?.value || '').trim() || 'Belanja stok pakai uang tunai laci';
+  const payload = {
+    date: kasDate || activeDate || getLocalDateStr(),
+    timestamp: getLocalTimeStr(),
+    amount,
+    note
+  };
+
+  if (isServerOnline) {
+    try {
+      const res = await apiFetch('/api/stock-cash-requests', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      if (Array.isArray(res.stockCashRequests)) {
+        state.stockCashRequests = res.stockCashRequests;
+      }
+      await syncStateFromServer({ preserveForms: true });
+    } catch (err) {
+      showToast('Gagal mengirim permintaan izin: ' + err.message);
+      return;
+    }
+  } else {
+    if (!Array.isArray(state.stockCashRequests)) state.stockCashRequests = [];
+    state.stockCashRequests.unshift({
+      id: 'IZN-' + Date.now(),
+      ...payload,
+      requestedBy: currentUser ? currentUser.username : 'Kasir',
+      requestedById: currentUser ? currentUser.id : '',
+      status: 'pending',
+      decidedBy: '',
+      decidedAt: '',
+      decisionNote: '',
+      usedCashOutId: null
+    });
+    lastStateFingerprint = computeStateFingerprint(state);
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  closeStockPermRequestModal();
+  showToast('📨 Permintaan izin terkirim ke akun Bu Kartika (Owner)!');
+}
+
+async function cancelStockCashRequest(id) {
+  if (!confirm('Batalkan permintaan izin Belanja Stok Tunai ini?')) return;
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/stock-cash-requests/' + encodeURIComponent(id), { method: 'DELETE' });
+      await syncStateFromServer({ preserveForms: true });
+    } catch (err) {
+      showToast('Gagal membatalkan permintaan: ' + err.message);
+      return;
+    }
+  } else {
+    state.stockCashRequests = (state.stockCashRequests || []).filter(r => r.id !== id);
+    lastStateFingerprint = computeStateFingerprint(state);
+    saveLocalCache();
+    refreshAllViews();
+  }
+  showToast('Permintaan izin dibatalkan');
+}
+
+function useApprovedStockCashRequest() {
+  const approved = getActiveApprovedStockCashRequest();
+  if (!approved) {
+    openStockPermRequestModal();
+    return;
+  }
+  selectedExpenseCat = 'belanja_stok';
+  const amtEl = document.getElementById('cashOutAmountInput');
+  const noteEl = document.getElementById('cashOutNoteInput');
+  if (amtEl && !amtEl.value && approved.amount > 0) amtEl.value = approved.amount;
+  if (noteEl && !noteEl.value && approved.note) noteEl.value = approved.note;
+  renderExpenseCategories();
+  showToast('✅ Kategori Belanja Stok Tunai aktif — silakan klik Simpan Uang Keluar');
+}
+
+function openOwnerStockPermModal(req) {
+  const modal = document.getElementById('ownerStockPermModal');
+  const bodyEl = document.getElementById('ownerStockPermModalBody');
+  const idEl = document.getElementById('ownerActivePermId');
+  const noteEl = document.getElementById('ownerDecisionNoteInput');
+  if (!modal || !req) return;
+  if (idEl) idEl.value = req.id;
+  if (noteEl) noteEl.value = '';
+  if (bodyEl) {
+    bodyEl.innerHTML = `
+      <div style="font-size:13px;font-weight:800;color:#92400e;">👤 Diajukan oleh: <b>${escapeHtml(req.requestedBy || 'Kasir')}</b></div>
+      <div style="font-size:12px;font-weight:600;color:#78350f;margin-top:2px;">📅 ${escapeHtml(req.date || '')} • ⏰ ${escapeHtml(req.timestamp || '')}</div>
+      ${Number(req.amount) > 0 ? `<div style="font-size:20px;font-weight:900;color:var(--danger);margin-top:6px;">${formatRp(req.amount)}</div>` : ''}
+      <div style="font-size:14px;font-weight:700;color:var(--text);margin-top:4px;">📝 ${escapeHtml(req.note || 'Belanja stok pakai uang tunai laci')}</div>
+    `;
+  }
+  modal.classList.remove('hidden');
+}
+
+function closeOwnerStockPermModal() {
+  document.getElementById('ownerStockPermModal')?.classList.add('hidden');
+}
+
+async function decideStockCashRequestFromModal(decision) {
+  const id = document.getElementById('ownerActivePermId')?.value || '';
+  const decisionNote = (document.getElementById('ownerDecisionNoteInput')?.value || '').trim();
+  if (!id) return;
+  await decideStockCashRequest(id, decision, decisionNote);
+  closeOwnerStockPermModal();
+}
+
+async function decideStockCashRequest(id, decision, decisionNote = '') {
+  if (!isOwnerUser()) {
+    showToast('🔒 Hanya Owner (Bu Kartika) yang dapat memberi izin');
+    return;
+  }
+  const normalized = decision === 'approved' ? 'approved' : 'rejected';
+
+  if (isServerOnline) {
+    try {
+      await apiFetch('/api/stock-cash-requests/' + encodeURIComponent(id) + '/decide', {
+        method: 'POST',
+        body: JSON.stringify({ decision: normalized, decisionNote })
+      });
+      await syncStateFromServer({ preserveForms: true });
+    } catch (err) {
+      showToast('Gagal menyimpan keputusan: ' + err.message);
+      return;
+    }
+  } else {
+    const target = (state.stockCashRequests || []).find(r => r.id === id);
+    if (target) {
+      target.status = normalized;
+      target.decidedBy = currentUser ? currentUser.username : 'Bu Kartika';
+      target.decidedAt = getLocalTimeStr();
+      target.decisionNote = decisionNote;
+    }
+    lastStateFingerprint = computeStateFingerprint(state);
+    saveLocalCache();
+    refreshAllViews();
+  }
+
+  showToast(normalized === 'approved'
+    ? '✅ Keputusan tersimpan: Ya Diizinkan!'
+    : '❌ Keputusan tersimpan: Tidak Diizinkan');
+}
+
+// =============================================================================
 // TAB 2: KAS KELUAR HARIAN & SALDO LACI
 // =============================================================================
 function renderExpenseCategories() {
   const grid = document.getElementById('expenseCategoryGrid');
+  const owner = isOwnerUser();
+  const approvedReq = !owner ? getActiveApprovedStockCashRequest() : null;
+  const pendingReq = !owner ? getActivePendingStockCashRequest() : null;
+
   grid.innerHTML = EXPENSE_CATEGORIES.map(c => {
     const activeClass = selectedExpenseCat === c.id ? (c.affectsProfit ? 'active' : 'active-nonop') : '';
-    const impactTag = c.affectsProfit ? 'Mengurangi Laba & Kas' : 'Hanya Kurangi Kas Laci';
+    let impactTag = c.affectsProfit ? 'Mengurangi Laba & Kas' : 'Hanya Kurangi Kas Laci';
+    if (!owner && c.id === 'belanja_stok') {
+      if (approvedReq) impactTag = '✅ Diizinkan Bu Kartika';
+      else if (pendingReq) impactTag = '⏳ Menunggu Izin Bu Kartika';
+      else impactTag = '🔒 Minta Izin Bu Kartika';
+    }
     return `
       <button type="button" onclick="selectExpenseCategory('${c.id}')" class="cat-chip ${activeClass}">
         <div class="cat-chip-title">${c.icon} ${c.label}</div>
@@ -2816,6 +3161,20 @@ function renderExpenseCategories() {
 }
 
 function selectExpenseCategory(id) {
+  if (id === 'belanja_stok' && !isOwnerUser()) {
+    const approved = getActiveApprovedStockCashRequest();
+    if (!approved) {
+      openStockPermRequestModal();
+      return;
+    }
+    selectedExpenseCat = 'belanja_stok';
+    const amtEl = document.getElementById('cashOutAmountInput');
+    const noteEl = document.getElementById('cashOutNoteInput');
+    if (amtEl && !amtEl.value && approved.amount > 0) amtEl.value = approved.amount;
+    if (noteEl && !noteEl.value && approved.note) noteEl.value = approved.note;
+    renderExpenseCategories();
+    return;
+  }
   selectedExpenseCat = id;
   renderExpenseCategories();
 }
@@ -2839,6 +3198,7 @@ function renderKasView() {
   const dateInput = document.getElementById('kasDateInput');
   if (dateInput) dateInput.value = kasDate;
 
+  renderStockCashPermissionsUI();
   renderExpenseCategories();
 
   const recap = computeDailyRecap(kasDate);
@@ -2949,6 +3309,16 @@ async function saveCashOut() {
     return;
   }
 
+  let approvedReq = null;
+  if (!isOwnerUser() && meta.id === 'belanja_stok') {
+    approvedReq = getActiveApprovedStockCashRequest();
+    if (!approvedReq) {
+      openStockPermRequestModal();
+      showToast('Minta Izin ke Bu Kartika Terlebih dahulu ya!');
+      return;
+    }
+  }
+
   const payload = {
     date: kasDate,
     timestamp: getLocalTimeStr(),
@@ -2956,19 +3326,33 @@ async function saveCashOut() {
     affectsProfit: meta.affectsProfit,
     amount,
     note,
-    cashierName: currentUser ? currentUser.username : ''
+    cashierName: currentUser ? currentUser.username : '',
+    ...(approvedReq ? { approvalRequestId: approvedReq.id } : {})
   };
 
   if (isServerOnline) {
     try {
       await apiFetch('/api/cashouts', { method: 'POST', body: JSON.stringify(payload) });
+      if (approvedReq) selectedExpenseCat = 'operasional';
       await syncStateFromServer();
     } catch (err) {
       showToast('Gagal menyimpan uang keluar: ' + err.message);
       return;
     }
   } else {
-    state.cashOuts.unshift({ id: 'KAS-' + Date.now(), ...payload });
+    const entryId = 'KAS-' + Date.now();
+    state.cashOuts.unshift({
+      id: entryId,
+      ...payload,
+      ...(approvedReq ? { approvedBy: approvedReq.decidedBy || 'Bu Kartika' } : {})
+    });
+    if (approvedReq) {
+      approvedReq.status = 'used';
+      approvedReq.usedCashOutId = entryId;
+      approvedReq.usedAt = getLocalTimeStr();
+      selectedExpenseCat = 'operasional';
+    }
+    lastStateFingerprint = computeStateFingerprint(state);
     saveLocalCache();
     refreshAllViews();
   }
@@ -3024,6 +3408,14 @@ function renderEditExpenseCategories() {
 }
 
 function selectEditExpenseCategory(id) {
+  if (id === 'belanja_stok' && !isOwnerUser()) {
+    const editId = document.getElementById('editCashOutId')?.value || '';
+    const existing = state.cashOuts.find(c => c.id === editId);
+    if ((!existing || existing.category !== 'belanja_stok') && !getActiveApprovedStockCashRequest()) {
+      openStockPermRequestModal();
+      return;
+    }
+  }
   editExpenseCat = id;
   renderEditExpenseCategories();
 }

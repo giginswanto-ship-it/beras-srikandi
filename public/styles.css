@@ -764,6 +764,60 @@ body {
   min-width: 108px;
 }
 
+/* ==================== PERSETUJUAN BELANJA STOK TUNAI (BU KARTIKA) ==================== */
+.perm-owner-banner {
+  margin-bottom: 14px;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2px solid #f59e0b;
+  border-radius: var(--radius-lg);
+  padding: 13px 14px;
+  box-shadow: 0 6px 18px rgba(217, 119, 6, 0.16);
+}
+
+.perm-owner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.perm-req-item {
+  background: #ffffff;
+  border: 1.5px solid #fcd34d;
+  border-radius: 12px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.perm-status-box {
+  border-radius: 11px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.perm-status-box.pending {
+  background: var(--accent-soft);
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+}
+
+.perm-status-box.approved {
+  background: var(--brand-soft);
+  border: 1.5px solid var(--brand);
+  color: var(--brand-darker);
+}
+
+.perm-status-box.rejected {
+  background: var(--danger-soft);
+  border: 1.5px solid #fca5a5;
+  color: #991b1b;
+}
+
 .helper-text {
   font-size: 13.5px;
   color: var(--text-muted);
