@@ -3,7 +3,10 @@ const path = require('path');
 const vm = require('vm');
 
 const root = path.resolve(__dirname, '..');
-let html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
+const htmlSrc = fs.existsSync(path.join(root, 'resources', 'views', 'app.blade.php'))
+  ? path.join(root, 'resources', 'views', 'app.blade.php')
+  : path.join(root, 'public', 'index.html');
+let html = fs.readFileSync(htmlSrc, 'utf8');
 let css = fs.readFileSync(path.join(root, 'public', 'styles.css'), 'utf8');
 let js = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
 
