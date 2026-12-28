@@ -7,29 +7,30 @@ let html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
 let css = fs.readFileSync(path.join(root, 'public', 'styles.css'), 'utf8');
 let js = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
 
-// 1. Enhance high-contrast mobile-first readability & thumb-friendly touch targets (min 48px)
+// 1. Enhance high-contrast mobile-first readability & thumb-friendly touch targets (min 52px)
 css += `
-/* ==================== HIGH-CONTRAST & THUMB-FRIENDLY HP ENHANCEMENTS ==================== */
+/* ==================== HIGH-CONTRAST & LARGE TYPOGRAPHY HP ENHANCEMENTS ==================== */
 body {
-  font-size: 17px;
-  color: #0f172a;
+  font-size: 18px;
+  color: #020617;
 }
 .btn {
-  min-height: 48px;
+  min-height: 52px;
+  font-size: 17.5px;
 }
 .input, .select, .textarea {
-  min-height: 48px;
-  font-size: 17.5px;
-  border-color: #94a3b8;
-  color: #0f172a;
+  min-height: 52px;
+  font-size: 18.5px;
+  border-color: #64748b;
+  color: #020617;
 }
 .field-label {
-  color: #1e293b;
-  font-size: 15px;
+  color: #020617;
+  font-size: 16px;
 }
 .bnav-btn {
-  min-height: 58px;
-  font-size: 12.5px;
+  min-height: 62px;
+  font-size: 13.5px;
 }
 `;
 

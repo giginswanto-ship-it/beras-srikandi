@@ -4,29 +4,35 @@
   --brand-darker: #14532d;
   --brand-light: #dcfce7;
   --brand-soft: #f0fdf4;
+  --blue: #1d4ed8;
+  --blue-dark: #1e40af;
+  --blue-darker: #1e3a8a;
+  --blue-light: #dbeafe;
+  --blue-soft: #eff6ff;
   --accent: #d97706;
   --accent-dark: #b45309;
   --accent-light: #fef3c7;
   --accent-soft: #fffbeb;
   --danger: #dc2626;
+  --danger-dark: #b91c1c;
   --danger-light: #fee2e2;
   --danger-soft: #fef2f2;
-  --info: #0284c7;
+  --info: #0369a1;
   --info-light: #e0f2fe;
-  --bg: #f1f5f9;
+  --bg: #eef2f6;
   --surface: #ffffff;
   --surface-alt: #f8fafc;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text: #0f172a;
-  --text-muted: #64748b;
-  --text-soft: #475569;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+  --text: #020617;
+  --text-muted: #334155;
+  --text-soft: #1e293b;
   --radius-sm: 10px;
   --radius: 14px;
   --radius-lg: 18px;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
-  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.18);
 }
 
 *, *::before, *::after {
@@ -39,13 +45,13 @@ html, body {
   font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text);
-  font-size: 17px;
-  line-height: 1.48;
+  font-size: 18px;
+  line-height: 1.5;
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  padding-bottom: 84px;
+  padding-bottom: 88px;
 }
 
 .hidden {
@@ -287,16 +293,16 @@ body {
 }
 
 .pulse-label {
-  font-size: 11.5px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #bbf7d0;
-  font-weight: 700;
+  color: #dcfce7;
+  font-weight: 800;
 }
 
 .pulse-val {
-  font-size: 15px;
-  font-weight: 800;
+  font-size: 16.5px;
+  font-weight: 900;
   color: #fff;
   white-space: nowrap;
   overflow: hidden;
@@ -395,8 +401,8 @@ body {
 
 .card-title {
   margin: 0;
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 19.5px;
+  font-weight: 900;
   color: var(--text);
   display: flex;
   align-items: center;
@@ -404,10 +410,10 @@ body {
 }
 
 .card-sub {
-  margin: 2px 0 0;
-  font-size: 13.5px;
+  margin: 3px 0 0;
+  font-size: 14.5px;
   color: var(--text-muted);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* ==================== BADGES ==================== */
@@ -415,22 +421,23 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 800;
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
   white-space: nowrap;
 }
 
-.badge-brand { background: var(--brand-light); color: var(--brand-dark); }
-.badge-amber { background: var(--accent-light); color: #92400e; }
+.badge-brand { background: var(--brand-light); color: var(--brand-darker); }
+.badge-blue { background: var(--blue-light); color: var(--blue-darker); }
+.badge-amber { background: var(--accent-light); color: #78350f; }
 .badge-danger { background: var(--danger-light); color: #991b1b; }
-.badge-info { background: var(--info-light); color: #075985; }
-.badge-slate { background: #e2e8f0; color: #334155; }
+.badge-info { background: var(--info-light); color: #0c4a6e; }
+.badge-slate { background: #e2e8f0; color: #1e293b; }
 
 /* ==================== FORMS & INPUTS ==================== */
 .field {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .field:last-child {
@@ -442,36 +449,37 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 6px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-soft);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
   margin-bottom: 6px;
 }
 
 .input, .select, .textarea {
   width: 100%;
-  min-height: 48px;
-  padding: 10px 13px;
+  min-height: 52px;
+  padding: 11px 14px;
   border-radius: var(--radius-sm);
-  border: 2px solid var(--border-strong);
+  border: 2px solid #64748b;
   background: var(--surface);
   color: var(--text);
   font-family: inherit;
-  font-size: 17.5px;
+  font-size: 18.5px;
   font-weight: 700;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .input:focus, .select:focus, .textarea:focus {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.14);
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.16);
 }
 
 .input-lg {
-  font-size: 25px;
-  font-weight: 800;
+  font-size: 27px;
+  font-weight: 900;
   text-align: center;
+  min-height: 54px;
 }
 
 .input-amber {
@@ -530,10 +538,10 @@ body {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  min-height: 58px;
+  min-height: 64px;
   overflow: hidden;
   border-radius: 12px;
-  padding: 9px 12px;
+  padding: 10px 13px;
   text-align: left;
   cursor: pointer;
   font-family: inherit;
@@ -542,7 +550,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border: 1.5px solid var(--border-strong);
+  border: 2px solid var(--border-strong);
   background: var(--surface);
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
 }
@@ -602,9 +610,9 @@ body {
 }
 
 .tier-card-price {
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 900;
-  color: #b45309;
+  color: #92400e;
   line-height: 1.15;
   letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
@@ -613,14 +621,14 @@ body {
 }
 
 .tier-card-price small {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #92400e;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #78350f;
 }
 
 .tier-card-name {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 14.5px;
+  font-weight: 800;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -632,13 +640,13 @@ body {
   display: block;
   width: 100%;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .tier-row-right {
@@ -651,13 +659,13 @@ body {
 
 .tier-stock-pill {
   flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 800;
-  padding: 4px 9px;
+  font-size: 13.5px;
+  font-weight: 900;
+  padding: 5px 10px;
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  min-width: 56px;
+  min-width: 60px;
   text-align: center;
 }
 
@@ -819,24 +827,26 @@ body {
 }
 
 .helper-text {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--text-muted);
-  margin-top: 4px;
+  font-weight: 600;
+  margin-top: 5px;
 }
 
-/* ==================== BUTTONS ==================== */
+/* ==================== BUTTONS (HIGH CONTRAST: HIJAU=SIMPAN/JUAL, BIRU=STOK/BELANJA, MERAH=HAPUS) ==================== */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 48px;
-  padding: 10px 16px;
+  gap: 8px;
+  min-height: 52px;
+  padding: 11px 16px;
   border-radius: var(--radius-sm);
   border: none;
   font-family: inherit;
-  font-size: 16.5px;
-  font-weight: 800;
+  font-size: 17.5px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
   cursor: pointer;
   touch-action: manipulation;
   transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
@@ -847,30 +857,42 @@ body {
 }
 
 .btn-block { width: 100%; }
-.btn-sm { min-height: 40px; padding: 7px 12px; font-size: 14px; }
-.btn-xs { min-height: 34px; padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+.btn-sm { min-height: 44px; padding: 8px 13px; font-size: 15px; }
+.btn-xs { min-height: 38px; padding: 6px 11px; font-size: 13.5px; border-radius: 8px; }
 
-.btn-brand { background: var(--brand); color: #fff; box-shadow: 0 3px 10px rgba(21, 128, 61, 0.25); }
-.btn-brand:hover { background: var(--brand-dark); }
+/* HIJAU TEGAS — Simpan / Jual / Setujui */
+.btn-brand { background: #15803d; color: #ffffff; box-shadow: 0 4px 12px rgba(21, 128, 61, 0.3); }
+.btn-brand:hover { background: #166534; }
 
-.btn-amber { background: var(--accent); color: #fff; box-shadow: 0 3px 10px rgba(217, 119, 6, 0.25); }
-.btn-amber:hover { background: var(--accent-dark); }
-
-.btn-danger { background: var(--danger); color: #fff; }
-.btn-danger-soft { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecaca; }
-.btn-danger-soft:hover { background: var(--danger-light); }
-
-.btn-soft { background: var(--surface-alt); color: var(--text-soft); border: 1px solid var(--border-strong); }
-.btn-soft:hover { background: #e2e8f0; }
-
-.btn-brand-soft { background: var(--brand-light); color: var(--brand-dark); }
+.btn-brand-soft { background: #dcfce7; color: #14532d; border: 1.5px solid #4ade80; }
 .btn-brand-soft:hover { background: #bbf7d0; }
 
-.btn-amber-soft { background: var(--accent-light); color: #92400e; }
+/* BIRU TEGAS — Stok / Belanja / Kelola Gudang */
+.btn-blue { background: #1d4ed8; color: #ffffff; box-shadow: 0 4px 12px rgba(29, 78, 216, 0.3); }
+.btn-blue:hover { background: #1e40af; }
+
+.btn-blue-soft { background: #dbeafe; color: #1e3a8a; border: 1.5px solid #60a5fa; }
+.btn-blue-soft:hover { background: #bfdbfe; }
+
+/* AMBER TEGAS — Cetak / Peringatan / Edit */
+.btn-amber { background: #b45309; color: #ffffff; box-shadow: 0 4px 12px rgba(180, 83, 9, 0.28); }
+.btn-amber:hover { background: #92400e; }
+
+.btn-amber-soft { background: #fef3c7; color: #78350f; border: 1.5px solid #f59e0b; }
 .btn-amber-soft:hover { background: #fde68a; }
 
-.btn-wa { background: #16a34a; color: #fff; }
-.btn-wa:hover { background: #15803d; }
+/* MERAH TEGAS — Hapus / Batal / Tolak / Keluar */
+.btn-danger { background: #dc2626; color: #ffffff; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3); }
+.btn-danger:hover { background: #b91c1c; }
+
+.btn-danger-soft { background: #fee2e2; color: #991b1b; border: 1.5px solid #f87171; }
+.btn-danger-soft:hover { background: #fecaca; }
+
+.btn-soft { background: #f1f5f9; color: #0f172a; border: 1.5px solid #94a3b8; }
+.btn-soft:hover { background: #e2e8f0; }
+
+.btn-wa { background: #15803d; color: #ffffff; }
+.btn-wa:hover { background: #166534; }
 
 /* ==================== MODE SELECTOR CARDS ==================== */
 .mode-card {
@@ -978,7 +1000,7 @@ body {
 }
 
 .item-title {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
   color: var(--text);
   display: flex;
@@ -988,10 +1010,10 @@ body {
 }
 
 .item-sub {
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--text-muted);
   font-weight: 600;
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .empty-state {
@@ -1108,17 +1130,17 @@ body {
 }
 
 .kpi-val {
-  font-size: 21px;
-  font-weight: 800;
+  font-size: 22px;
+  font-weight: 900;
   margin-top: 4px;
   line-height: 1.2;
 }
 
 .kpi-note {
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--text-muted);
-  font-weight: 600;
-  margin-top: 3px;
+  font-weight: 700;
+  margin-top: 4px;
 }
 
 /* Profit Breakdown Hero */
@@ -1373,7 +1395,7 @@ body {
 .bnav-btn {
   flex: 1;
   min-width: 0;
-  min-height: 58px;
+  min-height: 62px;
   border: none;
   background: transparent;
   padding: 8px 4px 10px;
@@ -1381,11 +1403,11 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13.5px;
+  font-weight: 800;
   cursor: pointer;
 }
 

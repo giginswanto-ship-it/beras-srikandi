@@ -11,29 +11,35 @@
   --brand-darker: #14532d;
   --brand-light: #dcfce7;
   --brand-soft: #f0fdf4;
+  --blue: #1d4ed8;
+  --blue-dark: #1e40af;
+  --blue-darker: #1e3a8a;
+  --blue-light: #dbeafe;
+  --blue-soft: #eff6ff;
   --accent: #d97706;
   --accent-dark: #b45309;
   --accent-light: #fef3c7;
   --accent-soft: #fffbeb;
   --danger: #dc2626;
+  --danger-dark: #b91c1c;
   --danger-light: #fee2e2;
   --danger-soft: #fef2f2;
-  --info: #0284c7;
+  --info: #0369a1;
   --info-light: #e0f2fe;
-  --bg: #f1f5f9;
+  --bg: #eef2f6;
   --surface: #ffffff;
   --surface-alt: #f8fafc;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text: #0f172a;
-  --text-muted: #64748b;
-  --text-soft: #475569;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+  --text: #020617;
+  --text-muted: #334155;
+  --text-soft: #1e293b;
   --radius-sm: 10px;
   --radius: 14px;
   --radius-lg: 18px;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
-  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.18);
 }
 
 *, *::before, *::after {
@@ -46,13 +52,13 @@ html, body {
   font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text);
-  font-size: 17px;
-  line-height: 1.48;
+  font-size: 18px;
+  line-height: 1.5;
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  padding-bottom: 84px;
+  padding-bottom: 88px;
 }
 
 .hidden {
@@ -294,16 +300,16 @@ body {
 }
 
 .pulse-label {
-  font-size: 11.5px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #bbf7d0;
-  font-weight: 700;
+  color: #dcfce7;
+  font-weight: 800;
 }
 
 .pulse-val {
-  font-size: 15px;
-  font-weight: 800;
+  font-size: 16.5px;
+  font-weight: 900;
   color: #fff;
   white-space: nowrap;
   overflow: hidden;
@@ -402,8 +408,8 @@ body {
 
 .card-title {
   margin: 0;
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 19.5px;
+  font-weight: 900;
   color: var(--text);
   display: flex;
   align-items: center;
@@ -411,10 +417,10 @@ body {
 }
 
 .card-sub {
-  margin: 2px 0 0;
-  font-size: 13.5px;
+  margin: 3px 0 0;
+  font-size: 14.5px;
   color: var(--text-muted);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* ==================== BADGES ==================== */
@@ -422,22 +428,23 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 800;
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
   white-space: nowrap;
 }
 
-.badge-brand { background: var(--brand-light); color: var(--brand-dark); }
-.badge-amber { background: var(--accent-light); color: #92400e; }
+.badge-brand { background: var(--brand-light); color: var(--brand-darker); }
+.badge-blue { background: var(--blue-light); color: var(--blue-darker); }
+.badge-amber { background: var(--accent-light); color: #78350f; }
 .badge-danger { background: var(--danger-light); color: #991b1b; }
-.badge-info { background: var(--info-light); color: #075985; }
-.badge-slate { background: #e2e8f0; color: #334155; }
+.badge-info { background: var(--info-light); color: #0c4a6e; }
+.badge-slate { background: #e2e8f0; color: #1e293b; }
 
 /* ==================== FORMS & INPUTS ==================== */
 .field {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .field:last-child {
@@ -449,36 +456,37 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 6px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-soft);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
   margin-bottom: 6px;
 }
 
 .input, .select, .textarea {
   width: 100%;
-  min-height: 48px;
-  padding: 10px 13px;
+  min-height: 52px;
+  padding: 11px 14px;
   border-radius: var(--radius-sm);
-  border: 2px solid var(--border-strong);
+  border: 2px solid #64748b;
   background: var(--surface);
   color: var(--text);
   font-family: inherit;
-  font-size: 17.5px;
+  font-size: 18.5px;
   font-weight: 700;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .input:focus, .select:focus, .textarea:focus {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.14);
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.16);
 }
 
 .input-lg {
-  font-size: 25px;
-  font-weight: 800;
+  font-size: 27px;
+  font-weight: 900;
   text-align: center;
+  min-height: 54px;
 }
 
 .input-amber {
@@ -537,10 +545,10 @@ body {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  min-height: 58px;
+  min-height: 64px;
   overflow: hidden;
   border-radius: 12px;
-  padding: 9px 12px;
+  padding: 10px 13px;
   text-align: left;
   cursor: pointer;
   font-family: inherit;
@@ -549,7 +557,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border: 1.5px solid var(--border-strong);
+  border: 2px solid var(--border-strong);
   background: var(--surface);
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
 }
@@ -609,9 +617,9 @@ body {
 }
 
 .tier-card-price {
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 900;
-  color: #b45309;
+  color: #92400e;
   line-height: 1.15;
   letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
@@ -620,14 +628,14 @@ body {
 }
 
 .tier-card-price small {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #92400e;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #78350f;
 }
 
 .tier-card-name {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 14.5px;
+  font-weight: 800;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -639,13 +647,13 @@ body {
   display: block;
   width: 100%;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .tier-row-right {
@@ -658,13 +666,13 @@ body {
 
 .tier-stock-pill {
   flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 800;
-  padding: 4px 9px;
+  font-size: 13.5px;
+  font-weight: 900;
+  padding: 5px 10px;
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  min-width: 56px;
+  min-width: 60px;
   text-align: center;
 }
 
@@ -826,24 +834,26 @@ body {
 }
 
 .helper-text {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--text-muted);
-  margin-top: 4px;
+  font-weight: 600;
+  margin-top: 5px;
 }
 
-/* ==================== BUTTONS ==================== */
+/* ==================== BUTTONS (HIGH CONTRAST: HIJAU=SIMPAN/JUAL, BIRU=STOK/BELANJA, MERAH=HAPUS) ==================== */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 48px;
-  padding: 10px 16px;
+  gap: 8px;
+  min-height: 52px;
+  padding: 11px 16px;
   border-radius: var(--radius-sm);
   border: none;
   font-family: inherit;
-  font-size: 16.5px;
-  font-weight: 800;
+  font-size: 17.5px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
   cursor: pointer;
   touch-action: manipulation;
   transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
@@ -854,30 +864,42 @@ body {
 }
 
 .btn-block { width: 100%; }
-.btn-sm { min-height: 40px; padding: 7px 12px; font-size: 14px; }
-.btn-xs { min-height: 34px; padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+.btn-sm { min-height: 44px; padding: 8px 13px; font-size: 15px; }
+.btn-xs { min-height: 38px; padding: 6px 11px; font-size: 13.5px; border-radius: 8px; }
 
-.btn-brand { background: var(--brand); color: #fff; box-shadow: 0 3px 10px rgba(21, 128, 61, 0.25); }
-.btn-brand:hover { background: var(--brand-dark); }
+/* HIJAU TEGAS — Simpan / Jual / Setujui */
+.btn-brand { background: #15803d; color: #ffffff; box-shadow: 0 4px 12px rgba(21, 128, 61, 0.3); }
+.btn-brand:hover { background: #166534; }
 
-.btn-amber { background: var(--accent); color: #fff; box-shadow: 0 3px 10px rgba(217, 119, 6, 0.25); }
-.btn-amber:hover { background: var(--accent-dark); }
-
-.btn-danger { background: var(--danger); color: #fff; }
-.btn-danger-soft { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecaca; }
-.btn-danger-soft:hover { background: var(--danger-light); }
-
-.btn-soft { background: var(--surface-alt); color: var(--text-soft); border: 1px solid var(--border-strong); }
-.btn-soft:hover { background: #e2e8f0; }
-
-.btn-brand-soft { background: var(--brand-light); color: var(--brand-dark); }
+.btn-brand-soft { background: #dcfce7; color: #14532d; border: 1.5px solid #4ade80; }
 .btn-brand-soft:hover { background: #bbf7d0; }
 
-.btn-amber-soft { background: var(--accent-light); color: #92400e; }
+/* BIRU TEGAS — Stok / Belanja / Kelola Gudang */
+.btn-blue { background: #1d4ed8; color: #ffffff; box-shadow: 0 4px 12px rgba(29, 78, 216, 0.3); }
+.btn-blue:hover { background: #1e40af; }
+
+.btn-blue-soft { background: #dbeafe; color: #1e3a8a; border: 1.5px solid #60a5fa; }
+.btn-blue-soft:hover { background: #bfdbfe; }
+
+/* AMBER TEGAS — Cetak / Peringatan / Edit */
+.btn-amber { background: #b45309; color: #ffffff; box-shadow: 0 4px 12px rgba(180, 83, 9, 0.28); }
+.btn-amber:hover { background: #92400e; }
+
+.btn-amber-soft { background: #fef3c7; color: #78350f; border: 1.5px solid #f59e0b; }
 .btn-amber-soft:hover { background: #fde68a; }
 
-.btn-wa { background: #16a34a; color: #fff; }
-.btn-wa:hover { background: #15803d; }
+/* MERAH TEGAS — Hapus / Batal / Tolak / Keluar */
+.btn-danger { background: #dc2626; color: #ffffff; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3); }
+.btn-danger:hover { background: #b91c1c; }
+
+.btn-danger-soft { background: #fee2e2; color: #991b1b; border: 1.5px solid #f87171; }
+.btn-danger-soft:hover { background: #fecaca; }
+
+.btn-soft { background: #f1f5f9; color: #0f172a; border: 1.5px solid #94a3b8; }
+.btn-soft:hover { background: #e2e8f0; }
+
+.btn-wa { background: #15803d; color: #ffffff; }
+.btn-wa:hover { background: #166534; }
 
 /* ==================== MODE SELECTOR CARDS ==================== */
 .mode-card {
@@ -985,7 +1007,7 @@ body {
 }
 
 .item-title {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
   color: var(--text);
   display: flex;
@@ -995,10 +1017,10 @@ body {
 }
 
 .item-sub {
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--text-muted);
   font-weight: 600;
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .empty-state {
@@ -1115,17 +1137,17 @@ body {
 }
 
 .kpi-val {
-  font-size: 21px;
-  font-weight: 800;
+  font-size: 22px;
+  font-weight: 900;
   margin-top: 4px;
   line-height: 1.2;
 }
 
 .kpi-note {
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--text-muted);
-  font-weight: 600;
-  margin-top: 3px;
+  font-weight: 700;
+  margin-top: 4px;
 }
 
 /* Profit Breakdown Hero */
@@ -1380,7 +1402,7 @@ body {
 .bnav-btn {
   flex: 1;
   min-width: 0;
-  min-height: 58px;
+  min-height: 62px;
   border: none;
   background: transparent;
   padding: 8px 4px 10px;
@@ -1388,11 +1410,11 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13.5px;
+  font-weight: 800;
   cursor: pointer;
 }
 
@@ -1698,27 +1720,28 @@ body.is-logged-out {
   }
 }
 
-/* ==================== HIGH-CONTRAST & THUMB-FRIENDLY HP ENHANCEMENTS ==================== */
+/* ==================== HIGH-CONTRAST & LARGE TYPOGRAPHY HP ENHANCEMENTS ==================== */
 body {
-  font-size: 17px;
-  color: #0f172a;
+  font-size: 18px;
+  color: #020617;
 }
 .btn {
-  min-height: 48px;
+  min-height: 52px;
+  font-size: 17.5px;
 }
 .input, .select, .textarea {
-  min-height: 48px;
-  font-size: 17.5px;
-  border-color: #94a3b8;
-  color: #0f172a;
+  min-height: 52px;
+  font-size: 18.5px;
+  border-color: #64748b;
+  color: #020617;
 }
 .field-label {
-  color: #1e293b;
-  font-size: 15px;
+  color: #020617;
+  font-size: 16px;
 }
 .bnav-btn {
-  min-height: 58px;
-  font-size: 12.5px;
+  min-height: 62px;
+  font-size: 13.5px;
 }
 
   </style>
@@ -1886,8 +1909,8 @@ body {
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
               <span style="font-size:14.5px;font-weight:800;color:var(--brand-darker);">📦 Sisa Stok Fisik (2 Warung)</span>
               <div style="display:flex;gap:5px;">
-                <button type="button" onclick="jumpToStokSection('openBagCard')" class="btn btn-amber-soft btn-xs">✂️ Buka Karung</button>
-                <button type="button" onclick="jumpToStokSection('icihWarungCard')" class="btn btn-brand-soft btn-xs">🏪 Pindah Icih</button>
+                <button type="button" onclick="jumpToStokSection('openBagCard')" class="btn btn-blue-soft btn-xs">✂️ Buka Karung</button>
+                <button type="button" onclick="jumpToStokSection('icihWarungCard')" class="btn btn-blue-soft btn-xs">🏪 Pindah Icih</button>
               </div>
             </div>
             <div class="grid-2" style="gap:8px;">
@@ -1955,7 +1978,7 @@ body {
               </div>
               <div id="kasirQuickOpenBagBar" class="hidden" style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);border:1.5px solid #f59e0b;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                 <span id="kasirQuickOpenBagText" style="font-size:12px;font-weight:800;color:#92400e;">Kotak eceran menipis!</span>
-                <button type="button" onclick="jumpToOpenBagForSelectedTier()" class="btn btn-amber btn-xs">✂️ Buka Karung ke Kotak Ini</button>
+                <button type="button" onclick="jumpToOpenBagForSelectedTier()" class="btn btn-blue btn-xs">✂️ Buka Karung ke Kotak Ini</button>
               </div>
             </div>
 
@@ -2060,7 +2083,7 @@ body {
               </div>
             </div>
 
-            <button id="btnSaveSaleMain" onclick="saveSaleTransaction()" class="btn btn-amber btn-block" style="font-size:16px;min-height:52px;">
+            <button id="btnSaveSaleMain" onclick="saveSaleTransaction()" class="btn btn-brand btn-block" style="font-size:17.5px;min-height:56px;">
               ✅ SIMPAN TRANSAKSI & CETAK STRUK
             </button>
           </div>
@@ -2158,7 +2181,7 @@ body {
                 <input type="text" id="cashOutNoteInput" class="input" placeholder="Misal: Plastik 1kg & 5kg, bensin, kuli bongkar" />
               </div>
 
-              <button onclick="saveCashOut()" class="btn btn-danger btn-block">💾 Simpan Uang Keluar</button>
+              <button onclick="saveCashOut()" class="btn btn-brand btn-block">💾 Simpan Uang Keluar</button>
             </div>
           </div>
 
@@ -2298,15 +2321,15 @@ body {
             </div>
           </div>
 
-          <button onclick="savePurchase()" class="btn btn-brand btn-block">💾 Simpan Pembelian (Tambah Karung Utuh)</button>
+          <button onclick="savePurchase()" class="btn btn-blue btn-block">💾 Simpan Pembelian (Tambah Karung Utuh)</button>
         </div>
 
         <!-- Kanan: Buka Karung & Mix ke Kotak Eceran + Pindah Warung Icih + Daftar Kotak Eceran + Daftar Karungan -->
         <div class="stack">
           <!-- PINTASAN CEPAT TAB STOK (TAMPIL UNTUK KASIR & OWNER) -->
           <div class="grid-2" style="gap:8px;">
-            <button type="button" onclick="jumpToStokSection('openBagCard')" class="btn btn-amber-soft btn-sm">✂️ Buka Karung Ecer</button>
-            <button type="button" onclick="jumpToStokSection('icihWarungCard')" class="btn btn-brand-soft btn-sm">🏪 Pindah Warung Icih</button>
+            <button type="button" onclick="jumpToStokSection('openBagCard')" class="btn btn-blue-soft btn-sm">✂️ Buka Karung Ecer</button>
+            <button type="button" onclick="jumpToStokSection('icihWarungCard')" class="btn btn-blue-soft btn-sm">🏪 Pindah Warung Icih</button>
           </div>
 
           <!-- FITUR BUKA KARUNG & MIX KE KOTAK TIPE HARGA ECERAN -->
@@ -2360,9 +2383,9 @@ body {
                 <div>
                   <label class="field-label">Tombol Cepat</label>
                   <div class="grid-3" style="height:46px;">
-                    <button type="button" onclick="setOpenBagQty(1)" class="btn btn-amber-soft btn-sm">1 Krg</button>
-                    <button type="button" onclick="setOpenBagQty(2)" class="btn btn-amber-soft btn-sm">2 Krg</button>
-                    <button type="button" onclick="setOpenBagQty(3)" class="btn btn-amber-soft btn-sm">3 Krg</button>
+                    <button type="button" onclick="setOpenBagQty(1)" class="btn btn-blue-soft btn-sm">1 Krg</button>
+                    <button type="button" onclick="setOpenBagQty(2)" class="btn btn-blue-soft btn-sm">2 Krg</button>
+                    <button type="button" onclick="setOpenBagQty(3)" class="btn btn-blue-soft btn-sm">3 Krg</button>
                   </div>
                 </div>
               </div>
@@ -2386,7 +2409,7 @@ body {
                 <input type="text" id="openBagNoteInput" class="input" placeholder="Misal: Mix 1 Setra + 1 Pandan Wangi" />
               </div>
 
-              <button id="btnExecuteOpenBag" onclick="executeOpenBag()" class="btn btn-amber btn-block">✂️ Buka Karung & Tuang ke Kotak Harga</button>
+              <button id="btnExecuteOpenBag" onclick="executeOpenBag()" class="btn btn-blue btn-block">✂️ Buka Karung & Tuang ke Kotak Harga</button>
             </div>
 
             <!-- RIWAYAT BUKA KARUNG TANGGAL AKTIF -->
@@ -2444,9 +2467,9 @@ body {
                 <div>
                   <label class="field-label">Tombol Cepat</label>
                   <div class="grid-3" style="height:48px;">
-                    <button type="button" onclick="setIcihTransferQty(1)" class="btn btn-soft btn-sm">1 Krg</button>
-                    <button type="button" onclick="setIcihTransferQty(2)" class="btn btn-soft btn-sm">2 Krg</button>
-                    <button type="button" onclick="setIcihTransferQty(5)" class="btn btn-soft btn-sm">5 Krg</button>
+                    <button type="button" onclick="setIcihTransferQty(1)" class="btn btn-blue-soft btn-sm">1 Krg</button>
+                    <button type="button" onclick="setIcihTransferQty(2)" class="btn btn-blue-soft btn-sm">2 Krg</button>
+                    <button type="button" onclick="setIcihTransferQty(5)" class="btn btn-blue-soft btn-sm">5 Krg</button>
                   </div>
                 </div>
               </div>
@@ -2470,7 +2493,7 @@ body {
                 <input type="text" id="icihTransferNoteInput" class="input" placeholder="Misal: Kirim sore ke Warung Icih" />
               </div>
 
-              <button type="button" id="btnExecuteIcihTransfer" onclick="executeIcihTransfer()" class="btn btn-brand btn-block">🚚 Pindah Karung ke Warung Icih</button>
+              <button type="button" id="btnExecuteIcihTransfer" onclick="executeIcihTransfer()" class="btn btn-blue btn-block">🚚 Pindah Karung ke Warung Icih</button>
 
               <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border-strong);">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
@@ -2545,7 +2568,7 @@ body {
                 <input type="text" id="icihPayNoteInput" class="input" placeholder="Misal: Setoran lunas Warung Icih" />
               </div>
 
-              <button type="button" id="btnExecuteIcihPayment" onclick="executeIcihPayment()" class="btn btn-amber btn-block">💰 Terima Pembayaran & Tambah Omset</button>
+              <button type="button" id="btnExecuteIcihPayment" onclick="executeIcihPayment()" class="btn btn-brand btn-block">💰 Terima Pembayaran & Tambah Omset</button>
 
               <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #86efac;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
@@ -2950,7 +2973,7 @@ body {
       <div id="manageRiceListContainer" class="list-stack" style="max-height:55vh;overflow-y:auto;margin-bottom:14px;"></div>
       <div class="grid-2">
         <button type="button" onclick="closeManageRiceModal()" class="btn btn-soft">Tutup</button>
-        <button type="button" onclick="openRiceModal()" class="btn btn-brand">+ Tambah Jenis Baru</button>
+        <button type="button" onclick="openRiceModal()" class="btn btn-blue">+ Tambah Jenis Baru</button>
       </div>
     </div>
   </div>
@@ -2968,7 +2991,7 @@ body {
       <div id="manageTierListContainer" class="list-stack" style="max-height:55vh;overflow-y:auto;margin-bottom:14px;"></div>
       <div class="grid-2">
         <button type="button" onclick="closeManageTierModal()" class="btn btn-soft">Tutup</button>
-        <button type="button" onclick="openTierModal()" class="btn btn-amber">+ Tambah Tipe Harga</button>
+        <button type="button" onclick="openTierModal()" class="btn btn-blue">+ Tambah Tipe Harga</button>
       </div>
     </div>
   </div>
@@ -3015,7 +3038,7 @@ body {
       </div>
       <div class="grid-2">
         <button onclick="closeTierModal()" class="btn btn-soft">Batal</button>
-        <button onclick="saveRetailTier()" class="btn btn-amber">Simpan Tipe Harga</button>
+        <button onclick="saveRetailTier()" class="btn btn-brand">💾 Simpan Tipe Harga</button>
       </div>
     </div>
   </div>
@@ -3095,9 +3118,9 @@ body {
         <div>
           <label class="field-label">Tombol Cepat</label>
           <div class="grid-3" style="height:48px;">
-            <button type="button" onclick="setEditOpenBagQty(1)" class="btn btn-amber-soft btn-sm">1 Krg</button>
-            <button type="button" onclick="setEditOpenBagQty(2)" class="btn btn-amber-soft btn-sm">2 Krg</button>
-            <button type="button" onclick="setEditOpenBagQty(3)" class="btn btn-amber-soft btn-sm">3 Krg</button>
+            <button type="button" onclick="setEditOpenBagQty(1)" class="btn btn-blue-soft btn-sm">1 Krg</button>
+            <button type="button" onclick="setEditOpenBagQty(2)" class="btn btn-blue-soft btn-sm">2 Krg</button>
+            <button type="button" onclick="setEditOpenBagQty(3)" class="btn btn-blue-soft btn-sm">3 Krg</button>
           </div>
         </div>
       </div>
@@ -3113,7 +3136,7 @@ body {
 
       <div class="grid-2">
         <button type="button" onclick="closeOpenBagEditModal()" class="btn btn-soft">Batal</button>
-        <button type="button" onclick="saveOpenBagEdit()" class="btn btn-amber">💾 Simpan Perubahan</button>
+        <button type="button" onclick="saveOpenBagEdit()" class="btn btn-brand">💾 Simpan Perubahan</button>
       </div>
     </div>
   </div>
@@ -3221,8 +3244,8 @@ body {
       <div id="ownerSettingsSection" class="hidden" style="background:var(--brand-soft);border:1.5px solid #86efac;border-radius:12px;padding:12px;margin-bottom:12px;">
         <div style="font-size:14px;font-weight:800;color:var(--brand-darker);margin-bottom:8px;">🌾 Master Beras, Harga & Rumus (Owner)</div>
         <div class="grid-2" style="margin-bottom:10px;">
-          <button type="button" onclick="openManageRiceModal()" class="btn btn-brand-soft btn-sm">📋 Kelola Jenis Beras</button>
-          <button type="button" onclick="openManageTierModal()" class="btn btn-amber-soft btn-sm">🏷️ Kelola Harga Ecer</button>
+          <button type="button" onclick="openManageRiceModal()" class="btn btn-blue-soft btn-sm">📋 Kelola Jenis Beras</button>
+          <button type="button" onclick="openManageTierModal()" class="btn btn-blue-soft btn-sm">🏷️ Kelola Harga Ecer</button>
         </div>
         <div class="grid-2" style="padding-top:8px;border-top:1px dashed #86efac;">
           <div>
@@ -3254,7 +3277,7 @@ body {
           <input type="password" id="accOldPw" class="input" style="min-height:42px;font-size:14px;" placeholder="Password lama" />
           <input type="password" id="accNewPw" class="input" style="min-height:42px;font-size:14px;" placeholder="Password baru" />
         </div>
-        <button type="button" onclick="saveOwnPassword()" class="btn btn-brand-soft btn-sm btn-block">Simpan Password Baru</button>
+        <button type="button" onclick="saveOwnPassword()" class="btn btn-brand btn-sm btn-block">💾 Simpan Password Baru</button>
       </div>
 
       <!-- 7. Manajemen Semua Akun (Khusus Owner Toko) -->
@@ -3278,7 +3301,7 @@ body {
             </select>
             <input type="text" id="newUserLabel" class="input" style="min-height:40px;font-size:13.5px;" placeholder="Label (mis: Kasir Shift 2)" />
           </div>
-          <button type="button" onclick="createNewAccount()" class="btn btn-amber btn-sm btn-block">+ Tambah Akun</button>
+          <button type="button" onclick="createNewAccount()" class="btn btn-brand btn-sm btn-block">+ Tambah Akun</button>
         </div>
       </div>
 
@@ -3313,7 +3336,7 @@ body {
       </div>
 
       <div class="stack" style="gap:8px;">
-        <button type="button" id="btnSendStockPermReq" onclick="submitStockCashRequest()" class="btn btn-amber btn-block">📨 Kirim Permintaan Izin ke Bu Kartika</button>
+        <button type="button" id="btnSendStockPermReq" onclick="submitStockCashRequest()" class="btn btn-blue btn-block">📨 Kirim Permintaan Izin ke Bu Kartika</button>
         <button type="button" onclick="closeStockPermRequestModal()" class="btn btn-soft btn-block">Tutup</button>
       </div>
     </div>
@@ -7251,7 +7274,7 @@ function renderOpenBagBoard() {
           type="button"
           onclick="event.stopPropagation(); performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung ke ${escapeHtml(targetLabel)}')"
           ${canOpen ? '' : 'disabled style="opacity:0.4;"'}
-          class="btn btn-amber-soft btn-xs"
+          class="btn btn-blue-soft btn-xs"
           style="flex-shrink:0;"
         >✂️ Buka 1 Krg</button>
       </div>
@@ -8324,7 +8347,7 @@ function renderRiceList() {
             <div style="font-size:12.5px;color:var(--text-muted);font-weight:600;">1 Karung (${formatNum(kgBag)} kg) → <b>${formatNum(litBag)} Liter</b>${owner ? ` • Modal ≈ <b>${formatRp(costL)}/L</b> (${formatRp(costKg)}/kg)` : ''}</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" onclick="performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung dari daftar stok')" ${canOpen ? '' : 'disabled style="opacity:0.45;"'} class="btn btn-amber-soft btn-xs">✂️ Buka 1 Krg</button>
+            <button type="button" onclick="performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung dari daftar stok')" ${canOpen ? '' : 'disabled style="opacity:0.45;"'} class="btn btn-blue-soft btn-xs">✂️ Buka 1 Krg</button>
           </div>
         </div>
         <div class="rice-metrics">

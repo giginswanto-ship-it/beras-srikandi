@@ -3906,7 +3906,7 @@ function renderOpenBagBoard() {
           type="button"
           onclick="event.stopPropagation(); performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung ke ${escapeHtml(targetLabel)}')"
           ${canOpen ? '' : 'disabled style="opacity:0.4;"'}
-          class="btn btn-amber-soft btn-xs"
+          class="btn btn-blue-soft btn-xs"
           style="flex-shrink:0;"
         >✂️ Buka 1 Krg</button>
       </div>
@@ -4979,7 +4979,7 @@ function renderRiceList() {
             <div style="font-size:12.5px;color:var(--text-muted);font-weight:600;">1 Karung (${formatNum(kgBag)} kg) → <b>${formatNum(litBag)} Liter</b>${owner ? ` • Modal ≈ <b>${formatRp(costL)}/L</b> (${formatRp(costKg)}/kg)` : ''}</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" onclick="performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung dari daftar stok')" ${canOpen ? '' : 'disabled style="opacity:0.45;"'} class="btn btn-amber-soft btn-xs">✂️ Buka 1 Krg</button>
+            <button type="button" onclick="performOpenBag('${escapeHtml(r.id)}', 1, 'Buka 1 karung dari daftar stok')" ${canOpen ? '' : 'disabled style="opacity:0.45;"'} class="btn btn-blue-soft btn-xs">✂️ Buka 1 Krg</button>
           </div>
         </div>
         <div class="rice-metrics">
