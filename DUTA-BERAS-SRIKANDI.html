@@ -509,20 +509,238 @@ body {
 
 .grid-2 {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
 .grid-3 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
 .grid-4 {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+}
+
+/* ==================== RETAIL TIER CARDS (MOBILE-FIRST RAPI) ==================== */
+.tier-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 9px;
+  margin-bottom: 10px;
+  align-items: stretch;
+}
+
+.tier-card {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 84px;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 13px;
+  padding: 10px 11px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+}
+
+.tier-card:active {
+  transform: scale(0.985);
+}
+
+.tier-card.selected {
+  border: 2px solid #d97706;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.18);
+}
+
+.tier-card.empty-tier {
+  background: var(--surface-alt);
+  border-style: dashed;
+}
+
+.tier-card.selected.empty-tier {
+  border-style: solid;
+  background: #fffbeb;
+}
+
+.tier-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tier-card-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.tier-card.selected .tier-card-label {
+  color: #92400e;
+}
+
+.tier-stock-pill {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tier-stock-pill.ok { background: var(--brand-light); color: var(--brand-dark); }
+.tier-stock-pill.low { background: var(--accent-light); color: #92400e; }
+.tier-stock-pill.empty { background: var(--danger-light); color: #991b1b; }
+
+.tier-card-price {
+  font-size: 18px;
+  font-weight: 900;
+  color: #b45309;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tier-card-price small {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.tier-card-note {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+.tier-cart-tag {
+  display: inline-block;
+  margin-top: 1px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.2);
+  padding: 1px 6px;
+  border-radius: 6px;
+  align-self: flex-start;
+}
+
+.tier-stock-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 13px;
+  padding: 11px 12px;
+  min-width: 0;
+}
+
+.tier-stock-card.low-stock {
+  border-color: #fca5a5;
+  background: #fffafa;
+}
+
+.tier-stock-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tier-stock-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tier-stock-metric {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 9px;
+  min-width: 0;
+}
+
+.tier-stock-metric.price {
+  background: var(--accent-soft);
+  border-color: #fde68a;
+}
+
+.tier-stock-metric .metric-val {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.tier-stock-metric .metric-sub {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tier-stock-footer {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #92400e;
+  background: var(--accent-soft);
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #fde68a;
+}
+
+.data-table.compact-mobile th,
+.data-table.compact-mobile td {
+  padding: 8px 6px;
+  font-size: 12.5px;
+}
+
+.data-table.compact-mobile td.wrap-cell {
+  white-space: normal;
+  word-break: break-word;
+  min-width: 108px;
 }
 
 .helper-text {
@@ -1453,7 +1671,7 @@ body {
       <button type="submit" id="btnLoginSubmit" class="btn btn-brand btn-block" style="font-size:16px;">🔐 MASUK APLIKASI</button>
 
       <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);text-align:center;font-size:11.5px;color:var(--text-muted);font-weight:600;line-height:1.5;">
-        Masuk sebagai <b>Kasir</b> (Kasir, Kas Keluar, Buka Karung & Pindah Warung Icih)<br/>atau <b>Owner Toko</b> (Akses Semua Menu).
+        Masuk sebagai <b>Kasir</b> (Kasir, Kas Keluar, Buka Karung & Pindah Warung Icih)<br/>atau <b>Owner Toko</b> (Rekap & Laba, Beli & Stok, Kas Keluar & Kelola Akun).
       </div>
     </form>
   </div>
@@ -1546,9 +1764,12 @@ body {
         <span id="pulseDrawer" class="pulse-val">Rp 0</span>
       </div>
       <div id="pulseStockItem" class="pulse-item pulse-item-stock">
-        <span id="pulseStockLabel" class="pulse-label">Sisa Stok Fisik</span>
-        <span id="pulseStockQty" class="pulse-val" style="color:#86efac;">0 Karung • 0 Liter</span>
-        <span id="pulseStockVal" style="font-size:12px;color:#fde68a;font-weight:800;">Nilai: Rp 0</span>
+        <div style="min-width:0;flex:1;">
+          <span id="pulseStockLabel" class="pulse-label">Sisa Stok Fisik</span>
+          <span id="pulseStockQty" class="pulse-val" style="display:block;color:#86efac;">Girang: 0 Krg • Icih: 0 Krg</span>
+          <span id="pulseStockRetailQty" style="display:block;font-size:14px;font-weight:900;color:#fde68a;margin-top:1px;">⚖️ Stok Beras Eceran: 0 Liter</span>
+        </div>
+        <span id="pulseStockVal" style="font-size:12px;color:#fef08a;font-weight:800;white-space:nowrap;">Nilai: Rp 0</span>
       </div>
     </div>
   </div>
@@ -1630,7 +1851,7 @@ body {
                 <span>Pilih Tipe Harga Beras Eceran (Per Liter)</span>
                 <span id="kasirLowTierBadge" class="badge badge-danger hidden">Kotak Tipis</span>
               </label>
-              <div id="kasirRetailTierGrid" class="grid-2" style="gap:8px;margin-bottom:8px;"></div>
+              <div id="kasirRetailTierGrid" class="tier-grid"></div>
               <div id="kasirTierStockInfo" class="helper-text" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700;">
                 <span>Kotak: -</span>
                 <span>Harga: -</span>
@@ -1923,9 +2144,9 @@ body {
           <div class="field" style="margin-bottom:12px;">
             <label class="field-label" for="buyConvInput">
               <span>Liter / Karung</span>
-              <span class="badge badge-brand">Otomatis</span>
+              <span class="badge badge-brand">1 kg = 1,25 L</span>
             </label>
-            <input type="number" id="buyConvInput" min="1" step="0.25" value="31.25" oninput="onBuyManualLiterChange()" class="input" style="background:var(--brand-soft);border-color:var(--brand);color:var(--brand-darker);" />
+            <input type="number" id="buyConvInput" min="1" step="0.25" value="31.25" readonly class="input" style="background:var(--brand-soft);border-color:var(--brand);color:var(--brand-darker);" />
           </div>
 
           <!-- Total Konversi Otomatis untuk Seluruh Karung yang Dibeli -->
@@ -2430,13 +2651,13 @@ body {
 
           <div style="font-size:12px;font-weight:800;color:#92400e;margin-bottom:6px;">2. Stok Kotak Eceran (Berdasarkan Harga Jual)</div>
           <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table compact-mobile">
               <thead>
                 <tr>
-                  <th>Tipe Harga Eceran</th>
-                  <th class="num-right">Kotak (L)</th>
-                  <th class="num-right">Harga Jual/L</th>
-                  <th class="num-right">Nilai Jual</th>
+                  <th>Tipe Eceran</th>
+                  <th class="num-right">Stok</th>
+                  <th class="num-right">Harga/L</th>
+                  <th class="num-right">Nilai</th>
                 </tr>
               </thead>
               <tbody id="dailyStockRetailBody"></tbody>
@@ -2562,8 +2783,8 @@ body {
           <input type="number" id="mRiceKg" step="0.5" value="25" oninput="onModalKgOrRatioChange()" class="input input-amber" />
         </div>
         <div>
-          <label class="field-label" for="mRiceRatio">Rasio (Liter/kg)</label>
-          <input type="number" id="mRiceRatio" step="0.01" value="1.25" oninput="onModalKgOrRatioChange()" class="input" />
+          <label class="field-label" for="mRiceRatio">Kalibrasi (1 kg = 1,25 L)</label>
+          <input type="number" id="mRiceRatio" step="0.01" value="1.25" readonly class="input" style="background:var(--surface-alt);color:var(--brand-darker);" />
         </div>
       </div>
       <div class="grid-4" style="margin-bottom:10px;">
@@ -2576,9 +2797,9 @@ body {
         <div>
           <label class="field-label" for="mRiceConv">
             <span>Konversi (Liter)</span>
-            <span class="badge badge-brand">Auto</span>
+            <span class="badge badge-brand">1 kg = 1,25 L</span>
           </label>
-          <input type="number" id="mRiceConv" step="0.25" value="31.25" oninput="onModalManualLiterChange()" class="input" style="background:var(--brand-soft);border-color:var(--brand);" />
+          <input type="number" id="mRiceConv" step="0.25" value="31.25" readonly class="input" style="background:var(--brand-soft);border-color:var(--brand);" />
         </div>
         <div>
           <label class="field-label" for="mRiceCostBag">Modal / Karung (Rp)</label>
@@ -2907,8 +3128,8 @@ body {
         </div>
         <div class="grid-2" style="padding-top:8px;border-top:1px dashed #86efac;">
           <div>
-            <label class="field-label" for="buyLitersPerKgInput" style="font-size:12px;">Rasio kg → L</label>
-            <input type="number" id="buyLitersPerKgInput" min="0.5" max="2" step="0.01" value="1.25" oninput="onBuyKgChange()" class="input" style="min-height:40px;font-size:14px;" />
+            <label class="field-label" for="buyLitersPerKgInput" style="font-size:12px;">Kalibrasi Tetap (1 kg = 1,25 L)</label>
+            <input type="number" id="buyLitersPerKgInput" value="1.25" readonly class="input" style="min-height:40px;font-size:14px;background:var(--surface-alt);color:var(--brand-darker);" />
           </div>
           <div>
             <label class="field-label" for="icihPaySpreadInput" style="font-size:12px;">Spread Icih (Rp/Krg)</label>
@@ -3245,18 +3466,17 @@ function escapeHtml(str) {
 }
 
 function getKgPerBag(rice) {
-  return (rice && Number(rice.kgPerBag) > 0) ? Number(rice.kgPerBag) : DEFAULT_KG_PER_BAG;
+  return (rice && Number(rice.kgPerBag) > 0) ? round2(Number(rice.kgPerBag)) : DEFAULT_KG_PER_BAG;
 }
 
-function getLitersPerKg(rice) {
-  if (rice && Number(rice.litersPerKg) > 0) return Number(rice.litersPerKg);
-  if (rice && Number(rice.litersPerBag) > 0) return round2(Number(rice.litersPerBag) / getKgPerBag(rice));
+function getLitersPerKg() {
+  // Kalibrasi tetap: 1 Kg = 1,25 Liter
   return DEFAULT_LITERS_PER_KG;
 }
 
 function getLitersPerBag(rice) {
-  if (rice && Number(rice.litersPerBag) > 0) return Number(rice.litersPerBag);
-  return round2(getKgPerBag(rice) * getLitersPerKg(rice));
+  // Selalu mengikuti kalibrasi 1 Kg = 1,25 Liter
+  return round2(getKgPerBag(rice) * DEFAULT_LITERS_PER_KG);
 }
 
 function getCostPerLiter(rice) {
@@ -3306,6 +3526,255 @@ function saveLocalCache() {
   }
 }
 
+function getTierCostValue(t) {
+  const liters = Math.max(0, round2(Number(t?.stockLiters) || 0));
+  if (liters <= 0) return 0;
+  const rawVal = Number(t?.stockCostValue);
+  if (Number.isFinite(rawVal) && rawVal > 0) return round2(rawVal);
+  return round2(liters * Math.max(0, Number(t?.avgCostPerLiter) || 0));
+}
+
+function normalizeRetailTierClient(t) {
+  const pricePerLiter = Math.max(0, Math.round(Number(t?.pricePerLiter) || 0));
+  const avgCostPerLiter = Math.max(0, Math.round(Number(t?.avgCostPerLiter) || 0));
+  const stockLiters = Math.max(0, round2(Number(t?.stockLiters) || 0));
+  const rawCostVal = Number(t?.stockCostValue);
+  const stockCostValue = stockLiters > 0
+    ? (Number.isFinite(rawCostVal) && rawCostVal > 0 ? round2(rawCostVal) : round2(stockLiters * avgCostPerLiter))
+    : 0;
+  return {
+    id: t?.id || ('t' + Date.now()),
+    name: String(t?.name || `Eceran Rp ${pricePerLiter.toLocaleString('id-ID')}`).trim(),
+    pricePerLiter,
+    avgCostPerLiter,
+    stockLiters,
+    stockCostValue,
+    mixNotes: String(t?.mixNotes || '').trim()
+  };
+}
+
+function findMatchingRetailTier(tiers, item) {
+  const list = Array.isArray(tiers) ? tiers : [];
+  if (!item || list.length === 0) return null;
+  if (item.tierId) {
+    const byTierId = list.find(t => t.id === item.tierId);
+    if (byTierId) return byTierId;
+  }
+  if (item.riceId) {
+    const byRiceId = list.find(t => t.id === item.riceId);
+    if (byRiceId) return byRiceId;
+  }
+  const normName = String(item.riceName || item.tierName || '').trim().toLowerCase();
+  if (normName) {
+    const byName = list.find(t => String(t.name || '').trim().toLowerCase() === normName);
+    if (byName) return byName;
+  }
+  const unitPrice = Math.round(Number(item.pricePerUnit) || 0);
+  if (unitPrice > 0) {
+    const byPrice = list.find(t => Math.round(Number(t.pricePerLiter) || 0) === unitPrice);
+    if (byPrice) return byPrice;
+  }
+  return null;
+}
+
+function findMatchingRiceType(riceTypes, item) {
+  const list = Array.isArray(riceTypes) ? riceTypes : [];
+  if (!item || list.length === 0) return null;
+  if (item.riceId) {
+    const byId = list.find(r => r.id === item.riceId);
+    if (byId) return byId;
+  }
+  const normName = String(item.riceName || '').trim().toLowerCase();
+  if (normName) {
+    const byName = list.find(r => String(r.name || '').trim().toLowerCase() === normName);
+    if (byName) return byName;
+  }
+  return null;
+}
+
+function getCartQtyForTier(tierId) {
+  if (!tierId) return 0;
+  return cart.reduce((sum, item) => (
+    item.mode !== 'karung' && item.tierId === tierId ? sum + (Number(item.qty) || 0) : sum
+  ), 0);
+}
+
+function getCartQtyForRice(riceId) {
+  if (!riceId) return 0;
+  return cart.reduce((sum, item) => (
+    item.mode === 'karung' && item.riceId === riceId ? sum + (Number(item.qty) || 0) : sum
+  ), 0);
+}
+
+function deductRetailStockLiters(retailTiers, primaryTier, qty) {
+  const deductions = [];
+  let remaining = round2(Math.max(0, Number(qty) || 0));
+  if (remaining <= 0 || !Array.isArray(retailTiers)) {
+    return { deductions, totalDeducted: 0, remaining };
+  }
+
+  // 1. Potong dari kotak tipe harga terpilih terlebih dahulu
+  if (primaryTier) {
+    const avail = round2(Math.max(0, Number(primaryTier.stockLiters) || 0));
+    const take = round2(Math.min(avail, remaining));
+    if (take > 0) {
+      const prevCostVal = getTierCostValue(primaryTier);
+      const nextLiters = Math.max(0, round2(avail - take));
+      const deductedCostVal = nextLiters <= 0 ? prevCostVal : round2(prevCostVal * (take / avail));
+      primaryTier.stockLiters = nextLiters;
+      primaryTier.stockCostValue = nextLiters <= 0 ? 0 : Math.max(0, round2(prevCostVal - deductedCostVal));
+      deductions.push({ tierId: primaryTier.id, tierName: primaryTier.name, qty: take, costValue: deductedCostVal });
+      remaining = round2(remaining - take);
+    }
+  }
+
+  // 2. Jika kotak terpilih habis/kurang, otomatis potong dari kotak eceran lain yang masih berstok
+  //    (prioritas selisih harga terdekat dengan kotak yang dijual, lalu stok terbesar)
+  if (remaining > 0) {
+    const targetPrice = primaryTier ? (Number(primaryTier.pricePerLiter) || 0) : 0;
+    const candidates = retailTiers
+      .filter(t => (!primaryTier || t.id !== primaryTier.id) && (Number(t.stockLiters) || 0) > 0)
+      .sort((a, b) => {
+        const diffA = Math.abs((Number(a.pricePerLiter) || 0) - targetPrice);
+        const diffB = Math.abs((Number(b.pricePerLiter) || 0) - targetPrice);
+        if (diffA !== diffB) return diffA - diffB;
+        return (Number(b.stockLiters) || 0) - (Number(a.stockLiters) || 0);
+      });
+
+    for (const cand of candidates) {
+      if (remaining <= 0) break;
+      const avail = round2(Math.max(0, Number(cand.stockLiters) || 0));
+      const take = round2(Math.min(avail, remaining));
+      if (take > 0) {
+        const prevCostVal = getTierCostValue(cand);
+        const nextLiters = Math.max(0, round2(avail - take));
+        const deductedCostVal = nextLiters <= 0 ? prevCostVal : round2(prevCostVal * (take / avail));
+        cand.stockLiters = nextLiters;
+        cand.stockCostValue = nextLiters <= 0 ? 0 : Math.max(0, round2(prevCostVal - deductedCostVal));
+        deductions.push({ tierId: cand.id, tierName: cand.name, qty: take, costValue: deductedCostVal });
+        remaining = round2(remaining - take);
+      }
+    }
+  }
+
+  const totalDeducted = round2(deductions.reduce((s, d) => s + d.qty, 0));
+  return { deductions, totalDeducted, remaining };
+}
+
+function restoreRetailStockLiters(retailTiers, item) {
+  if (!Array.isArray(retailTiers) || !item) return;
+  if (Array.isArray(item.stockDeductions) && item.stockDeductions.length > 0) {
+    for (const d of item.stockDeductions) {
+      const q = round2(Number(d.qty) || 0);
+      if (q <= 0) continue;
+      const t = retailTiers.find(x => x.id === d.tierId)
+        || (d.tierName ? retailTiers.find(x => String(x.name || '').trim().toLowerCase() === String(d.tierName).trim().toLowerCase()) : null);
+      if (t) {
+        const prevCostVal = getTierCostValue(t);
+        const addCostVal = Number(d.costValue) > 0 ? round2(Number(d.costValue)) : round2(q * (Number(t.avgCostPerLiter) || 0));
+        t.stockLiters = round2((Number(t.stockLiters) || 0) + q);
+        t.stockCostValue = round2(prevCostVal + addCostVal);
+        if (t.stockLiters > 0 && t.stockCostValue > 0) {
+          t.avgCostPerLiter = Math.round(t.stockCostValue / t.stockLiters);
+        }
+      }
+    }
+    return;
+  }
+  const restoreQty = round2(Number(item.stockDeducted !== undefined ? item.stockDeducted : item.qty) || 0);
+  if (restoreQty <= 0) return;
+  const tier = findMatchingRetailTier(retailTiers, item);
+  if (tier) {
+    const prevCostVal = getTierCostValue(tier);
+    const addCostVal = round2(restoreQty * (Number(tier.avgCostPerLiter) || 0));
+    tier.stockLiters = round2((Number(tier.stockLiters) || 0) + restoreQty);
+    tier.stockCostValue = round2(prevCostVal + addCostVal);
+  }
+}
+
+function syncLocalSnapshotForBackdate(dateStr, items, direction) {
+  const todayStr = getLocalDateStr();
+  if (!dateStr || dateStr === todayStr) return;
+  const snap = state.dailyStockSnapshots && state.dailyStockSnapshots[dateStr];
+  if (!snap || !Array.isArray(items) || items.length === 0) return;
+
+  for (const item of items) {
+    if (item.mode === 'karung') {
+      const deltaQty = round2(Number(item.stockDeducted !== undefined ? item.stockDeducted : item.qty) || 0);
+      if (deltaQty <= 0) continue;
+      const bItem = (snap.bagItems || []).find(b => b.riceId === item.riceId || (b.name && b.name === item.riceName));
+      if (bItem) {
+        bItem.stockBags = Math.max(0, round2((Number(bItem.stockBags) || 0) + direction * deltaQty));
+        bItem.totalItemBags = round2((Number(bItem.stockBags) || 0) + (Number(bItem.stockBagsIcih) || 0));
+        bItem.girangValue = Math.round(bItem.stockBags * (Number(bItem.costPerBag) || 0));
+        bItem.bagsValue = bItem.girangValue + (Number(bItem.icihValue) || 0);
+      }
+    } else if (Array.isArray(item.stockDeductions) && item.stockDeductions.length > 0) {
+      for (const d of item.stockDeductions) {
+        const dq = round2(Number(d.qty) || 0);
+        if (dq <= 0) continue;
+        const rItem = (snap.retailItems || []).find(r =>
+          (d.tierId && r.tierId === d.tierId) ||
+          (d.tierName && String(r.name || '').trim().toLowerCase() === String(d.tierName).trim().toLowerCase())
+        );
+        if (rItem) {
+          rItem.stockLiters = Math.max(0, round2((Number(rItem.stockLiters) || 0) + direction * dq));
+          rItem.retailValue = Math.round(rItem.stockLiters * (Number(rItem.pricePerLiter) || 0));
+        }
+      }
+    } else {
+      const deltaQty = round2(Number(item.stockDeducted !== undefined ? item.stockDeducted : item.qty) || 0);
+      if (deltaQty <= 0) continue;
+      const rItem = (snap.retailItems || []).find(r =>
+        (item.tierId && r.tierId === item.tierId) ||
+        (item.riceName && String(r.name || '').trim().toLowerCase() === String(item.riceName).trim().toLowerCase()) ||
+        (Number(item.pricePerUnit) > 0 && Math.round(Number(r.pricePerLiter) || 0) === Math.round(Number(item.pricePerUnit)))
+      );
+      if (rItem) {
+        rItem.stockLiters = Math.max(0, round2((Number(rItem.stockLiters) || 0) + direction * deltaQty));
+        rItem.retailValue = Math.round(rItem.stockLiters * (Number(rItem.pricePerLiter) || 0));
+      }
+    }
+  }
+
+  snap.totalBagsGirang = round2((snap.bagItems || []).reduce((s, b) => s + (Number(b.stockBags) || 0), 0));
+  snap.totalBagsIcih = round2((snap.bagItems || []).reduce((s, b) => s + (Number(b.stockBagsIcih) || 0), 0));
+  snap.totalBags = round2(snap.totalBagsGirang + snap.totalBagsIcih);
+  snap.totalBagsGirangValue = Math.round((snap.bagItems || []).reduce((s, b) => s + (Number(b.girangValue) || 0), 0));
+  snap.totalBagsIcihValue = Math.round((snap.bagItems || []).reduce((s, b) => s + (Number(b.icihValue) || 0), 0));
+  snap.totalBagsValue = snap.totalBagsGirangValue + snap.totalBagsIcihValue;
+  snap.totalLiters = round2((snap.retailItems || []).reduce((s, r) => s + (Number(r.stockLiters) || 0), 0));
+  snap.totalRetailValue = Math.round((snap.retailItems || []).reduce((s, r) => s + (Number(r.retailValue) || 0), 0));
+  snap.totalStockValue = snap.totalBagsValue + snap.totalRetailValue;
+  snap.updatedAt = getLocalTimeStr();
+}
+
+function computeStateFingerprint(s) {
+  if (!s) return '';
+  const bagsSig = (s.riceTypes || []).map(r => `${r.id}:${r.stockBags || 0}:${r.stockBagsIcih || 0}:${r.costPerBag || 0}:${r.sellPerBag || 0}`).join('|');
+  const retailSig = (s.retailTiers || []).map(t => `${t.id}:${t.stockLiters || 0}:${t.pricePerLiter || 0}:${t.avgCostPerLiter || 0}`).join('|');
+  const lastSaleId = (s.sales && s.sales[0]) ? s.sales[0].id : '';
+  const lastCashId = (s.cashOuts && s.cashOuts[0]) ? s.cashOuts[0].id : '';
+  const lastOpenId = (s.bagOpens && s.bagOpens[0]) ? s.bagOpens[0].id : '';
+  return [
+    bagsSig,
+    retailSig,
+    (s.sales || []).length,
+    lastSaleId,
+    (s.cashOuts || []).length,
+    lastCashId,
+    (s.bagOpens || []).length,
+    lastOpenId,
+    (s.purchases || []).length,
+    (s.icihTransfers || []).length,
+    (s.icihPayments || []).length
+  ].join('#');
+}
+
+let liveSyncIntervalId = null;
+let isSyncingState = false;
+let lastStateFingerprint = '';
+
 function loadLocalCache() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -3316,8 +3785,20 @@ function loadLocalCache() {
         return {
           ...def,
           ...parsed,
-          riceTypes: parsed.riceTypes.map(r => ({ ...r, stockBags: Math.max(0, round2(Number(r.stockBags) || 0)), stockBagsIcih: Math.max(0, round2(Number(r.stockBagsIcih) || 0)) })),
-          retailTiers: Array.isArray(parsed.retailTiers) && parsed.retailTiers.length > 0 ? parsed.retailTiers : def.retailTiers,
+          riceTypes: parsed.riceTypes.map(r => {
+            const kg = Math.max(0.1, round2(Number(r.kgPerBag) || DEFAULT_KG_PER_BAG));
+            return {
+              ...r,
+              kgPerBag: kg,
+              litersPerKg: DEFAULT_LITERS_PER_KG,
+              litersPerBag: round2(kg * DEFAULT_LITERS_PER_KG),
+              stockBags: Math.max(0, round2(Number(r.stockBags) || 0)),
+              stockBagsIcih: Math.max(0, round2(Number(r.stockBagsIcih) || 0))
+            };
+          }),
+          retailTiers: Array.isArray(parsed.retailTiers) && parsed.retailTiers.length > 0
+            ? parsed.retailTiers.map(normalizeRetailTierClient)
+            : def.retailTiers.map(normalizeRetailTierClient),
           sales: Array.isArray(parsed.sales) ? parsed.sales : [],
           purchases: Array.isArray(parsed.purchases) ? parsed.purchases : [],
           bagOpens: Array.isArray(parsed.bagOpens) ? parsed.bagOpens : [],
@@ -3366,59 +3847,107 @@ async function apiFetch(url, options = {}) {
   return data;
 }
 
-async function syncStateFromServer() {
+async function syncStateFromServer(options = {}) {
   if (!currentUser) return;
-  if (forceOfflineMode) {
-    state = loadLocalCache();
-    setConnectionStatus(false);
-    managedUsers = loadLocalUsers().map(u => ({ id: u.id, username: u.username, role: u.role, label: u.label }));
-    if (!state.retailTiers.some(t => t.id === selectedRetailTierId) && state.retailTiers[0]) {
-      selectedRetailTierId = state.retailTiers[0].id;
-    }
-    renderPrinterStatusUI();
-    applyRoleUI();
-    refreshAllViews();
-    return;
-  }
+  const silent = Boolean(options.silent);
+  const preserveForms = Boolean(options.preserveForms || silent);
+  if (silent && isSyncingState) return;
+  isSyncingState = true;
+
   try {
-    const data = await apiFetch('/api/state');
-    const def = JSON.parse(JSON.stringify(DEFAULT_STATE));
-    state = {
-      version: 5,
-      storeName: data.storeName || 'DUTA BERAS SRIKANDI',
-      riceTypes: Array.isArray(data.riceTypes) ? data.riceTypes.map(r => ({ ...r, stockBags: Math.max(0, round2(Number(r.stockBags) || 0)), stockBagsIcih: Math.max(0, round2(Number(r.stockBagsIcih) || 0)) })) : [],
-      retailTiers: Array.isArray(data.retailTiers) && data.retailTiers.length > 0 ? data.retailTiers : def.retailTiers,
-      sales: Array.isArray(data.sales) ? data.sales : [],
-      purchases: Array.isArray(data.purchases) ? data.purchases : [],
-      bagOpens: Array.isArray(data.bagOpens) ? data.bagOpens : [],
-      icihTransfers: Array.isArray(data.icihTransfers) ? data.icihTransfers : [],
-      icihPayments: Array.isArray(data.icihPayments) ? data.icihPayments : [],
-      cashOuts: Array.isArray(data.cashOuts) ? data.cashOuts : [],
-      dailyCashOpenings: data.dailyCashOpenings || {},
-      dailyStockSnapshots: data.dailyStockSnapshots || {}
-    };
-    if (data.currentUser) currentUser = data.currentUser;
-    if (Array.isArray(data.users)) managedUsers = data.users;
-    setConnectionStatus(true);
-    // Hanya timpa cache lokal jika Owner agar data modal tidak tertimpa nilai 0 dari mode kasir
-    if (isOwnerUser()) saveLocalCache();
-  } catch (err) {
-    if (!currentUser) return;
-    setConnectionStatus(false);
-    state = loadLocalCache();
-    managedUsers = loadLocalUsers().map(u => ({ id: u.id, username: u.username, role: u.role, label: u.label }));
+    if (forceOfflineMode) {
+      const nextState = loadLocalCache();
+      const nextFp = computeStateFingerprint(nextState);
+      state = nextState;
+      setConnectionStatus(false);
+      managedUsers = loadLocalUsers().map(u => ({ id: u.id, username: u.username, role: u.role, label: u.label }));
+      if (!state.retailTiers.some(t => t.id === selectedRetailTierId) && state.retailTiers[0]) {
+        selectedRetailTierId = state.retailTiers[0].id;
+      }
+      if (!silent || nextFp !== lastStateFingerprint) {
+        lastStateFingerprint = nextFp;
+        if (!silent) {
+          renderPrinterStatusUI();
+          applyRoleUI();
+        }
+        if (preserveForms) refreshLiveDashboardViews();
+        else refreshAllViews();
+      }
+      return;
+    }
+
+    try {
+      const data = await apiFetch('/api/state');
+      const def = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      const nextState = {
+        version: 5,
+        storeName: data.storeName || 'DUTA BERAS SRIKANDI',
+        riceTypes: Array.isArray(data.riceTypes) ? data.riceTypes.map(r => ({ ...r, stockBags: Math.max(0, round2(Number(r.stockBags) || 0)), stockBagsIcih: Math.max(0, round2(Number(r.stockBagsIcih) || 0)) })) : [],
+        retailTiers: Array.isArray(data.retailTiers) && data.retailTiers.length > 0
+          ? data.retailTiers.map(normalizeRetailTierClient)
+          : def.retailTiers.map(normalizeRetailTierClient),
+        sales: Array.isArray(data.sales) ? data.sales : [],
+        purchases: Array.isArray(data.purchases) ? data.purchases : [],
+        bagOpens: Array.isArray(data.bagOpens) ? data.bagOpens : [],
+        icihTransfers: Array.isArray(data.icihTransfers) ? data.icihTransfers : [],
+        icihPayments: Array.isArray(data.icihPayments) ? data.icihPayments : [],
+        cashOuts: Array.isArray(data.cashOuts) ? data.cashOuts : [],
+        dailyCashOpenings: data.dailyCashOpenings || {},
+        dailyStockSnapshots: data.dailyStockSnapshots || {}
+      };
+      const nextFp = computeStateFingerprint(nextState);
+      state = nextState;
+      if (data.currentUser) currentUser = data.currentUser;
+      if (Array.isArray(data.users)) managedUsers = data.users;
+      setConnectionStatus(true);
+      // Hanya timpa cache lokal jika Owner agar data modal tidak tertimpa nilai 0 dari mode kasir
+      if (isOwnerUser()) saveLocalCache();
+
+      if (!state.retailTiers.some(t => t.id === selectedRetailTierId) && state.retailTiers[0]) {
+        selectedRetailTierId = state.retailTiers[0].id;
+      }
+
+      if (!silent) {
+        detectServerPrinters();
+        applyRoleUI();
+      }
+
+      if (!silent || nextFp !== lastStateFingerprint) {
+        lastStateFingerprint = nextFp;
+        if (preserveForms) refreshLiveDashboardViews();
+        else refreshAllViews();
+      }
+    } catch (err) {
+      if (!currentUser || silent) return;
+      setConnectionStatus(false);
+      state = loadLocalCache();
+      lastStateFingerprint = computeStateFingerprint(state);
+      managedUsers = loadLocalUsers().map(u => ({ id: u.id, username: u.username, role: u.role, label: u.label }));
+      if (!state.retailTiers.some(t => t.id === selectedRetailTierId) && state.retailTiers[0]) {
+        selectedRetailTierId = state.retailTiers[0].id;
+      }
+      renderPrinterStatusUI();
+      applyRoleUI();
+      refreshAllViews();
+    }
+  } finally {
+    isSyncingState = false;
   }
-  if (!state.retailTiers.some(t => t.id === selectedRetailTierId) && state.retailTiers[0]) {
-    selectedRetailTierId = state.retailTiers[0].id;
+}
+
+function startLiveStateSync() {
+  stopLiveStateSync();
+  liveSyncIntervalId = setInterval(() => {
+    if (!currentUser || document.visibilityState !== 'visible') return;
+    syncStateFromServer({ silent: true, preserveForms: true });
+  }, 5000);
+}
+
+function stopLiveStateSync() {
+  if (liveSyncIntervalId) {
+    clearInterval(liveSyncIntervalId);
+    liveSyncIntervalId = null;
   }
-  // Deteksi otomatis printer thermal yang terinstal (saat pakai server lokal)
-  if (isServerOnline) {
-    detectServerPrinters();
-  } else {
-    renderPrinterStatusUI();
-  }
-  applyRoleUI();
-  refreshAllViews();
 }
 
 // =============================================================================
@@ -3527,16 +4056,19 @@ async function enterAuthenticatedApp() {
   document.getElementById('loginScreen')?.classList.add('hidden');
   document.getElementById('appShell')?.classList.remove('hidden');
   applyRoleUI();
-  switchTab('kasir');
+  switchTab(isOwnerUser() ? 'laporan' : 'kasir');
   await syncStateFromServer();
+  startLiveStateSync();
 }
 
 function logoutUser(silent = false) {
   if (!silent && !confirm(`Keluar dari akun ${currentUser ? currentUser.username : ''}?`)) return;
+  stopLiveStateSync();
   authToken = null;
   currentUser = null;
   managedUsers = [];
   cart = [];
+  lastStateFingerprint = '';
   saveAuthSession(null);
   closeAccountModal();
   document.getElementById('receiptModal')?.classList.add('hidden');
@@ -3564,7 +4096,14 @@ function applyRoleUI() {
     roleEl.className = owner ? 'role-pill-owner' : 'role-pill-kasir';
   }
 
-  // Navigasi: Kasir akses Kasir, Kas Keluar, Buka Karung & Pindah Warung Icih; Owner akses semua menu
+  // Navigasi:
+  // - Akun Owner: menu Kasir tidak diperlukan (hanya Kas Keluar, Beli & Stok, Rekap & Laba)
+  // - Akun Kasir: Kasir, Kas Keluar, Buka Karung & Pindah Warung Icih
+  document.getElementById('bnav-kasir')?.classList.toggle('hidden', owner);
+  document.getElementById('dnav-kasir')?.classList.toggle('hidden', owner);
+  if (owner) {
+    document.getElementById('view-kasir')?.classList.add('hidden');
+  }
   document.getElementById('bnav-stok')?.classList.remove('hidden');
   document.getElementById('dnav-stok')?.classList.remove('hidden');
   const bnavStokLabel = document.getElementById('bnavStokLabel');
@@ -3574,14 +4113,14 @@ function applyRoleUI() {
   document.getElementById('bnav-laporan')?.classList.toggle('hidden', !owner);
   document.getElementById('dnav-laporan')?.classList.toggle('hidden', !owner);
 
-  // Header pulse: sembunyikan Laba & Nilai Stok Rp dari Kasir (Sisa Stok Fisik Karung & Liter tetap tampil di kedua akun)
+  // Header pulse: sembunyikan Laba & Nilai Stok Rp dari Kasir (Sisa Stok Fisik Karung & Beras Eceran tampil di semua akun)
   document.getElementById('pulseProfitItem')?.classList.toggle('hidden', !owner);
   document.getElementById('pulseStockItem')?.classList.remove('hidden');
   document.getElementById('pulseStockVal')?.classList.toggle('hidden', !owner);
   const pulseStockLbl = document.getElementById('pulseStockLabel');
   if (pulseStockLbl) pulseStockLbl.textContent = owner ? 'Sisa Stok Fisik & Nilai' : 'Sisa Stok Fisik';
 
-  // Tab Kasir: sembunyikan Laba Kotor Item dari Kasir (tombol Buka Karung & Sisa Stok Fisik tampil untuk Kasir & Owner)
+  // Tab Kasir: sembunyikan Laba Kotor Item dari Kasir
   document.getElementById('kasirItemProfitWrap')?.classList.toggle('hidden', !owner);
 
   // Tab Kas Keluar: sembunyikan Perkiraan Laba Harian dari Kasir
@@ -3604,6 +4143,8 @@ function applyRoleUI() {
 
   if (!owner && currentTab === 'laporan') {
     switchTab('kasir');
+  } else if (owner && currentTab === 'kasir') {
+    switchTab('laporan');
   }
 }
 
@@ -3619,7 +4160,7 @@ async function openAccountModal() {
   const info = document.getElementById('accModalAccessInfo');
   if (info) {
     info.textContent = owner
-      ? 'Akses penuh semua menu: Kasir, Kas Keluar, Beli & Stok, Pindah & Pembayaran Warung Icih, Rekap & Laba, Backup, dan Kelola Akun.'
+      ? 'Akses Owner Toko: Rekap & Laba, Beli & Stok, Kas Keluar, Pindah & Pembayaran Warung Icih, Backup, dan Kelola Akun (menu Kasir khusus akun Kasir).'
       : 'Akses Kasir: Kasir Penjualan, Kas Keluar (catat & edit), Buka Karung Eceran, dan Pindah Stok Karung ke Warung Icih/Empud.';
   }
   document.getElementById('accOldPw').value = '';
@@ -4458,10 +4999,15 @@ function renderHeaderPulse() {
   const liveSnap = buildStockSnapshot(state.riceTypes, state.retailTiers);
   const stockValEl = document.getElementById('pulseStockVal');
   const stockQtyEl = document.getElementById('pulseStockQty');
-  if (stockValEl) stockValEl.textContent = `Nilai: ${formatRp(stockSnap.totalStockValue)}`;
-  if (stockQtyEl) stockQtyEl.textContent = `Girang: ${formatNum(liveSnap.totalBagsGirang)} Krg • Icih: ${formatNum(liveSnap.totalBagsIcih)} Krg • ${formatNum(liveSnap.totalLiters)} L`;
+  const stockRetailQtyEl = document.getElementById('pulseStockRetailQty');
+  if (stockValEl) stockValEl.textContent = `Nilai: ${formatRp(liveSnap.totalStockValue)}`;
+  if (stockQtyEl) stockQtyEl.textContent = `📦 Karung: ${formatNum(liveSnap.totalBags)} Krg (Girang: ${formatNum(liveSnap.totalBagsGirang)} • Icih: ${formatNum(liveSnap.totalBagsIcih)})`;
+  if (stockRetailQtyEl) {
+    const soldNote = dayRecap.literSold > 0 ? ` • Terjual: −${formatNum(dayRecap.literSold)} L` : '';
+    stockRetailQtyEl.textContent = `⚖️ Stok Beras Eceran: ${formatNum(liveSnap.totalLiters)} Liter${soldNote}`;
+  }
 
-  // Perbarui kartu Sisa Stok Fisik 2 Warung di Tab Kasir (tampil untuk Kasir & Owner)
+  // Perbarui kartu Sisa Stok Fisik 2 Warung di Tab Kasir
   const kBags = document.getElementById('kasirPhysBags');
   const kBagsSub = document.getElementById('kasirPhysBagsSub');
   const kLiters = document.getElementById('kasirPhysLiters');
@@ -4478,6 +5024,9 @@ function switchTab(tab) {
     showToast('🔒 Menu Rekap & Laba khusus Owner Toko');
     tab = 'kasir';
   }
+  if (tab === 'kasir' && isOwnerUser()) {
+    tab = 'laporan';
+  }
   currentTab = tab;
   ['kasir', 'kas', 'stok', 'laporan'].forEach(id => {
     document.getElementById('view-' + id).classList.toggle('hidden', id !== tab);
@@ -4487,6 +5036,7 @@ function switchTab(tab) {
 
   if (tab === 'kasir') {
     populateRiceSelects();
+    renderKasirRetailTiers();
     updateKasirCalc();
   } else if (tab === 'kas') {
     renderKasView();
@@ -4501,17 +5051,19 @@ function switchTab(tab) {
   } else if (tab === 'laporan') {
     renderReportView();
   }
+  if (currentUser) {
+    syncStateFromServer({ silent: true, preserveForms: true });
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function refreshAllViews() {
+function refreshLiveDashboardViews() {
   renderHeaderPulse();
   populateRiceSelects();
   renderKasirRetailTiers();
   updateKasirCalc();
   renderCart();
   renderKasView();
-  onBuyRiceChange();
   renderOpenBagBoard();
   updateOpenBagPreview();
   renderIcihSection();
@@ -4520,6 +5072,11 @@ function refreshAllViews() {
   renderManageRiceModalList();
   renderManageTierModalList();
   renderReportView();
+}
+
+function refreshAllViews() {
+  refreshLiveDashboardViews();
+  onBuyRiceChange();
 }
 
 // =============================================================================
@@ -4595,19 +5152,24 @@ function renderKasirRetailTiers() {
   }
   grid.innerHTML = tiers.map(t => {
     const isSel = t.id === selectedRetailTierId;
-    const sellableL = Math.floor(Number(t.stockLiters) || 0);
-    const isLow = sellableL < 10;
-    const borderStyle = isSel
-      ? 'border:2px solid #d97706;background:#fffbeb;box-shadow:0 3px 10px rgba(217,119,6,0.16);'
-      : 'border:1.5px solid var(--border-strong);background:var(--surface);';
+    const rawL = round2(Number(t.stockLiters) || 0);
+    const inCartL = getCartQtyForTier(t.id);
+    const remAfterCartL = Math.max(0, round2(rawL - inCartL));
+    const isEmpty = remAfterCartL <= 0;
+    const isLow = !isEmpty && remAfterCartL < 10;
+    const stockClass = isEmpty ? 'empty' : (isLow ? 'low' : 'ok');
+    const cleanName = String(t.name || '').replace(/^Eceran\s+Rp\s*[\d.,]+/i, '').trim();
+    const topLabel = isSel ? '✓ Dipilih' : (cleanName || 'Eceran');
+    const noteText = t.mixNotes && t.mixNotes !== 'Siap diisi / mix karung' ? t.mixNotes : (cleanName || 'Kotak eceran');
     return `
-      <button type="button" onclick="selectRetailTier('${escapeHtml(t.id)}')" style="${borderStyle}border-radius:12px;padding:11px;text-align:left;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;gap:4px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-          <span style="font-size:17.5px;font-weight:800;color:#b45309;">${formatRp(t.pricePerLiter)}<span style="font-size:12px;font-weight:700;">/L</span></span>
-          <span class="badge ${isLow ? 'badge-danger' : 'badge-brand'}" style="font-size:12px;padding:3px 7px;">${sellableL} L</span>
+      <button type="button" onclick="selectRetailTier('${escapeHtml(t.id)}')" class="tier-card ${isSel ? 'selected' : ''} ${isEmpty ? 'empty-tier' : ''}">
+        <div class="tier-card-top">
+          <span class="tier-card-label">${escapeHtml(topLabel)}</span>
+          <span class="tier-stock-pill ${stockClass}">${formatNum(remAfterCartL)} L</span>
         </div>
-        <div style="font-size:13.5px;font-weight:800;color:var(--text);line-height:1.25;">${escapeHtml(t.name)}</div>
-        <div style="font-size:12px;color:var(--text-muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.mixNotes || 'Kotak Eceran')}</div>
+        <div class="tier-card-price">${formatRp(t.pricePerLiter)}<small>/L</small></div>
+        <div class="tier-card-note">${escapeHtml(noteText)}</div>
+        ${inCartL > 0 ? `<span class="tier-cart-tag">🛒 ${inCartL} L di keranjang</span>` : ''}
       </button>
     `;
   }).join('');
@@ -4760,17 +5322,21 @@ function updateKasirCalc() {
       return;
     }
 
-    const sellableL = Math.floor(Number(tier.stockLiters) || 0);
+    const rawStockL = round2(Number(tier.stockLiters) || 0);
+    const inCartL = getCartQtyForTier(tier.id);
+    const remAfterCartL = Math.max(0, round2(rawStockL - inCartL));
+    const sellableL = Math.floor(remAfterCartL);
     const isLow = sellableL < 10;
     if (lowTierBadge) lowTierBadge.classList.toggle('hidden', !isLow);
 
     const owner = isOwnerUser();
     const subtotal = Math.round(qty * tier.pricePerLiter);
     const profit = Math.round(qty * (tier.pricePerLiter - (tier.avgCostPerLiter || 0)));
+    const cartNote = inCartL > 0 ? ` (di keranjang ${inCartL} L)` : '';
     if (tierInfo) {
       tierInfo.innerHTML = owner
-        ? `<span>Kotak Siap Jual: <b>${sellableL} L</b> • Modal Mix ≈ <b>${formatRp(tier.avgCostPerLiter)}/L</b></span><span style="color:var(--accent-dark);">Jual ${formatRp(tier.pricePerLiter)}/L</span>`
-        : `<span>Kotak Siap Jual: <b>${sellableL} L</b></span><span style="color:var(--accent-dark);">Jual ${formatRp(tier.pricePerLiter)}/L</span>`;
+        ? `<span>Kotak Siap Jual: <b>${formatNum(remAfterCartL)} L</b>${cartNote} • Modal Mix ≈ <b>${formatRp(tier.avgCostPerLiter)}/L</b></span><span style="color:var(--accent-dark);">Jual ${formatRp(tier.pricePerLiter)}/L</span>`
+        : `<span>Kotak Siap Jual: <b>${formatNum(remAfterCartL)} L</b>${cartNote}</span><span style="color:var(--accent-dark);">Jual ${formatRp(tier.pricePerLiter)}/L</span>`;
     }
     subEl.textContent = formatRp(subtotal);
     profEl.textContent = formatRp(profit);
@@ -4839,9 +5405,9 @@ function addToCart() {
       showToast('Pilih tipe harga beras eceran terlebih dahulu!');
       return;
     }
-    const available = Math.floor(Number(tier.stockLiters) || 0);
+    const available = Math.max(0, round2((Number(tier.stockLiters) || 0) - getCartQtyForTier(tier.id)));
     if (qty > available) {
-      showToast(`Catatan: kotak ${tier.name} tercatat ${available} L`);
+      showToast(`Catatan: sisa kotak ${tier.name} tercatat ${formatNum(available)} L`);
     }
     const pricePerUnit = Math.round(tier.pricePerLiter || 0);
     const costPerUnit = Math.round(tier.avgCostPerLiter || 0);
@@ -4863,6 +5429,7 @@ function addToCart() {
       profit: subtotal - totalCost
     });
     renderCart();
+    renderKasirRetailTiers();
     showToast(`+ ${tier.name} (${qty} L)`);
   } else {
     const id = document.getElementById('kasirRiceSelect').value;
@@ -4871,9 +5438,9 @@ function addToCart() {
       showToast('Pilih jenis beras karungan terlebih dahulu!');
       return;
     }
-    const available = Math.floor(Number(rice.stockBags) || 0);
+    const available = Math.max(0, round2((Number(rice.stockBags) || 0) - getCartQtyForRice(rice.id)));
     if (qty > available) {
-      showToast(`Catatan: stok karung utuh ${rice.name} tercatat ${available} Krg`);
+      showToast(`Catatan: sisa stok karung utuh ${rice.name} tercatat ${formatNum(available)} Krg`);
     }
     const pricePerUnit = Math.round(rice.sellPerBag || 0);
     const costPerUnit = Math.round(rice.costPerBag || 0);
@@ -4905,6 +5472,8 @@ function addToCart() {
 function removeFromCart(cartId) {
   cart = cart.filter(i => i.cartId !== cartId);
   renderCart();
+  renderKasirRetailTiers();
+  updateKasirCalc();
 }
 
 function clearCart() {
@@ -4912,6 +5481,8 @@ function clearCart() {
   document.getElementById('cashReceivedInput').value = '';
   document.getElementById('customerNameInput').value = '';
   renderCart();
+  renderKasirRetailTiers();
+  updateKasirCalc();
 }
 
 function setPaymentMethod(method) {
@@ -5032,34 +5603,97 @@ async function saveSaleTransaction() {
     try {
       const res = await apiFetch('/api/sales', { method: 'POST', body: JSON.stringify(payload) });
       savedTx = res.sale;
-      await syncStateFromServer();
+      // Terapkan langsung perubahan stok eceran & karungan dari response server ke state dashboard
+      if (Array.isArray(res.riceTypes)) {
+        state.riceTypes = res.riceTypes.map(r => ({
+          ...r,
+          stockBags: Math.max(0, round2(Number(r.stockBags) || 0)),
+          stockBagsIcih: Math.max(0, round2(Number(r.stockBagsIcih) || 0))
+        }));
+      }
+      if (Array.isArray(res.retailTiers)) {
+        state.retailTiers = res.retailTiers.map(normalizeRetailTierClient);
+      }
+      if (savedTx) {
+        state.sales.unshift(savedTx);
+      }
+      lastStateFingerprint = computeStateFingerprint(state);
+      refreshLiveDashboardViews();
+      await syncStateFromServer({ preserveForms: true });
     } catch (err) {
       showToast('Gagal menyimpan transaksi: ' + err.message);
       return;
     }
   } else {
-    // Offline fallback
+    // Offline fallback: validasi & kurangi stok beras eceran / karung secara akurat
+    for (const item of cart) {
+      if (item.mode === 'karung') {
+        if (!findMatchingRiceType(state.riceTypes, item)) {
+          showToast(`Jenis beras "${item.riceName}" tidak ditemukan di data stok!`);
+          return;
+        }
+      } else if (!findMatchingRetailTier(state.retailTiers, item)) {
+        showToast(`Kotak beras eceran "${item.riceName}" tidak ditemukan di data stok!`);
+        return;
+      }
+    }
+
     const totalCost = cart.reduce((s, i) => s + i.totalCost, 0);
     const totalProfit = cart.reduce((s, i) => s + i.profit, 0);
-    cart.forEach(item => {
+    const finalizedItems = cart.map(item => {
+      const qty = Math.max(1, Math.round(Number(item.qty) || 0));
       if (item.mode === 'karung') {
-        const rice = state.riceTypes.find(r => r.id === item.riceId);
-        if (rice) rice.stockBags = Math.max(0, round2((rice.stockBags || 0) - item.qty));
+        const rice = findMatchingRiceType(state.riceTypes, item);
+        const prevStock = round2(Number(rice.stockBags) || 0);
+        const nextStock = Math.max(0, round2(prevStock - qty));
+        const stockDeducted = round2(prevStock - nextStock);
+        rice.stockBags = nextStock;
+        return {
+          ...item,
+          riceId: rice.id,
+          riceName: rice.name,
+          qty,
+          stockBefore: prevStock,
+          stockAfter: nextStock,
+          stockDeducted
+        };
       } else {
-        const tier = (state.retailTiers || []).find(t => t.id === (item.tierId || item.riceId));
-        if (tier) tier.stockLiters = Math.max(0, round2((tier.stockLiters || 0) - item.qty));
+        const tier = findMatchingRetailTier(state.retailTiers, item);
+        const prevTotalRetail = round2((state.retailTiers || []).reduce((s, t) => s + (Number(t.stockLiters) || 0), 0));
+        const prevTierStock = round2(Number(tier.stockLiters) || 0);
+        const { deductions, totalDeducted, remaining } = deductRetailStockLiters(state.retailTiers, tier, qty);
+        const nextTierStock = round2(Number(tier.stockLiters) || 0);
+        const nextTotalRetail = round2((state.retailTiers || []).reduce((s, t) => s + (Number(t.stockLiters) || 0), 0));
+        return {
+          ...item,
+          riceId: null,
+          tierId: tier.id,
+          riceName: tier.name,
+          mode: 'liter',
+          qty,
+          stockBefore: prevTierStock,
+          stockAfter: nextTierStock,
+          totalRetailBefore: prevTotalRetail,
+          totalRetailAfter: nextTotalRetail,
+          stockDeducted: totalDeducted,
+          stockDeductions: deductions,
+          unfulfilledLiters: remaining
+        };
       }
     });
+
     savedTx = {
       id: 'TRX-' + Date.now(),
       ...payload,
-      items: JSON.parse(JSON.stringify(cart)),
+      items: finalizedItems,
       total,
       totalCost,
       totalProfit,
       change: Math.max(0, payload.received - total)
     };
     state.sales.unshift(savedTx);
+    syncLocalSnapshotForBackdate(txDate, finalizedItems, -1);
+    lastStateFingerprint = computeStateFingerprint(state);
     saveLocalCache();
     refreshAllViews();
   }
@@ -5397,7 +6031,10 @@ function renderKasView() {
 
   const recap = computeDailyRecap(kasDate);
   document.getElementById('openingDateBadge').textContent = formatDateId(kasDate, false);
-  document.getElementById('openingCashInput').value = recap.openingCash || '';
+  const openingEl = document.getElementById('openingCashInput');
+  if (openingEl && document.activeElement !== openingEl) {
+    openingEl.value = recap.openingCash || '';
+  }
 
   document.getElementById('kasOpeningDisplay').textContent = formatRp(recap.openingCash);
   document.getElementById('kasSalesCashDisplay').textContent = formatRp(recap.omzetCash);
@@ -5766,7 +6403,9 @@ function setBuyKgPreset(kg) {
 
 function onBuyKgChange() {
   const kg = Math.max(0, parseFloat(document.getElementById('buyKgPerBagInput').value) || 0);
-  const ratio = Math.max(0.1, parseFloat(document.getElementById('buyLitersPerKgInput').value) || DEFAULT_LITERS_PER_KG);
+  const ratio = DEFAULT_LITERS_PER_KG;
+  const ratioEl = document.getElementById('buyLitersPerKgInput');
+  if (ratioEl) ratioEl.value = ratio;
   const autoLiters = round2(kg * ratio);
   document.getElementById('buyConvInput').value = autoLiters;
 
@@ -5781,12 +6420,8 @@ function onBuyKgChange() {
 }
 
 function onBuyManualLiterChange() {
-  const kg = parseFloat(document.getElementById('buyKgPerBagInput').value) || 0;
-  const conv = parseFloat(document.getElementById('buyConvInput').value) || 0;
-  if (kg > 0 && conv > 0) {
-    document.getElementById('buyLitersPerKgInput').value = round2(conv / kg);
-  }
-  updateBuyCalc();
+  // Kalibrasi tetap 1 Kg = 1,25 L
+  onBuyKgChange();
 }
 
 function onBuyPriceBagChange() {
@@ -5806,8 +6441,10 @@ function onBuyPriceKgChange() {
 function updateBuyCalc() {
   const bags = parseFloat(document.getElementById('buyBagsInput').value) || 0;
   const kgBag = parseFloat(document.getElementById('buyKgPerBagInput').value) || 0;
-  const ratio = parseFloat(document.getElementById('buyLitersPerKgInput').value) || DEFAULT_LITERS_PER_KG;
-  const conv = parseFloat(document.getElementById('buyConvInput').value) || round2(kgBag * ratio);
+  const ratio = DEFAULT_LITERS_PER_KG;
+  const conv = round2(kgBag * ratio);
+  const convEl = document.getElementById('buyConvInput');
+  if (convEl) convEl.value = conv;
   const priceBag = parseFloat(document.getElementById('buyPriceBagInput').value) || 0;
   const sellBag = parseFloat(document.getElementById('buySellBagInput').value) || 0;
 
@@ -5881,8 +6518,8 @@ async function savePurchase() {
 
   const bags = round2(parseFloat(document.getElementById('buyBagsInput').value) || 0);
   const kgPerBag = round2(parseFloat(document.getElementById('buyKgPerBagInput').value) || DEFAULT_KG_PER_BAG);
-  const litersPerKg = round2(parseFloat(document.getElementById('buyLitersPerKgInput').value) || DEFAULT_LITERS_PER_KG);
-  const conv = round2(parseFloat(document.getElementById('buyConvInput').value) || (kgPerBag * litersPerKg));
+  const litersPerKg = DEFAULT_LITERS_PER_KG;
+  const conv = round2(kgPerBag * DEFAULT_LITERS_PER_KG);
   const pricePerBag = Math.round(parseFloat(document.getElementById('buyPriceBagInput').value) || 0);
   const sellPerBag = Math.round(parseFloat(document.getElementById('buySellBagInput').value) || 0);
   const supplierName = document.getElementById('buySupplierInput').value.trim();
@@ -6256,26 +6893,32 @@ async function saveOpenBagEdit() {
     }
     const oldTier = (state.retailTiers || []).find(t => t.id === entry.tierId || t.name === entry.tierName);
     if (oldTier) {
-      const curL = Number(oldTier.stockLiters) || 0;
-      const curV = curL * (Number(oldTier.avgCostPerLiter) || 0);
+      const curL = round2(Number(oldTier.stockLiters) || 0);
+      const curV = getTierCostValue(oldTier);
       const remL = Math.max(0, round2(curL - (Number(entry.addedLiters) || 0)));
-      const remV = Math.max(0, curV - (Number(entry.addedValue) || 0));
+      const remV = remL > 0 ? Math.max(0, round2(curV - (Number(entry.addedValue) || 0))) : 0;
       oldTier.stockLiters = remL;
+      oldTier.stockCostValue = remV;
       if (remL > 0 && remV > 0) oldTier.avgCostPerLiter = Math.round(remV / remL);
       else if (entry.prevAvgCost > 0) oldTier.avgCostPerLiter = entry.prevAvgCost;
     }
 
-    // 2. Terapkan nilai baru
-    const addedLiters = round2(qty * litPerBag);
+    // 2. Terapkan nilai baru (kalibrasi 1 kg = 1,25 L & total modal eksak)
+    const kgBag = getKgPerBag(newRice);
+    const totalAddedKg = round2(qty * kgBag);
+    const addedLiters = round2(totalAddedKg * DEFAULT_LITERS_PER_KG);
     const addedValue = Math.round(qty * (Number(newRice.costPerBag) || 0));
-    const prevL = Number(newTier.stockLiters) || 0;
-    const prevAvg = Number(newTier.avgCostPerLiter) || 0;
-    const prevV = prevL * prevAvg;
+    const prevL = round2(Number(newTier.stockLiters) || 0);
+    const prevAvg = Math.round(Number(newTier.avgCostPerLiter) || 0);
+    const prevV = getTierCostValue(newTier);
 
     newRice.stockBags = Math.max(0, round2((newRice.stockBags || 0) - qty));
-    newTier.stockLiters = round2(prevL + addedLiters);
-    newTier.avgCostPerLiter = newTier.stockLiters > 0
-      ? Math.round((prevV + addedValue) / newTier.stockLiters)
+    const newL = round2(prevL + addedLiters);
+    const newTotalV = round2(prevV + addedValue);
+    newTier.stockLiters = newL;
+    newTier.stockCostValue = newTotalV;
+    newTier.avgCostPerLiter = newL > 0
+      ? Math.round(newTotalV / newL)
       : Math.round(getCostPerLiter(newRice));
 
     const names = (newTier.mixNotes || '').replace(/^Mix:\s*/i, '').split('+').map(s => s.trim()).filter(Boolean);
@@ -6346,16 +6989,18 @@ function updateOpenBagPreview() {
   }
 
   const curBags = Number(rice.stockBags) || 0;
-  const curLiters = Number(tier.stockLiters) || 0;
-  const litPerBag = getLitersPerBag(rice);
-  const addedLiters = round2(Math.max(0, qty) * litPerBag);
+  const curLiters = round2(Number(tier.stockLiters) || 0);
+  const kgBag = getKgPerBag(rice);
+  const totalAddedKg = round2(Math.max(0, qty) * kgBag);
+  const addedLiters = round2(totalAddedKg * DEFAULT_LITERS_PER_KG);
   const nextBags = round2(curBags - Math.max(0, qty));
   const nextLiters = round2(curLiters + addedLiters);
 
-  // Hitung perkiraan modal rata-rata mix baru
-  const prevVal = curLiters * (Number(tier.avgCostPerLiter) || 0);
-  const addedVal = Math.max(0, qty) * (Number(rice.costPerBag) || 0);
-  const nextAvgCost = nextLiters > 0 ? Math.round((prevVal + addedVal) / nextLiters) : Math.round(getCostPerLiter(rice));
+  // Hitung perkiraan modal mix: total seluruh harga karung dibagi total liter (1 kg = 1,25 L)
+  const prevVal = getTierCostValue(tier);
+  const addedVal = Math.round(Math.max(0, qty) * (Number(rice.costPerBag) || 0));
+  const nextTotalVal = round2(prevVal + addedVal);
+  const nextAvgCost = nextLiters > 0 ? Math.round(nextTotalVal / nextLiters) : Math.round(getCostPerLiter(rice));
 
   const insufficient = qty <= 0 || curBags < qty;
 
@@ -6363,12 +7008,12 @@ function updateOpenBagPreview() {
   bagsEl.style.color = insufficient ? 'var(--danger)' : 'var(--text)';
   bagsDeltaEl.textContent = curBags < qty
     ? `⚠️ Stok karung utuh kurang (tersedia ${formatNum(curBags)} krg)`
-    : `${rice.name} (-${formatNum(qty)} krg)`;
+    : `${rice.name} (-${formatNum(qty)} krg / ${formatNum(totalAddedKg)} kg)`;
   bagsDeltaEl.style.color = curBags < qty ? 'var(--danger)' : 'var(--text-muted)';
 
   litEl.textContent = `${formatNum(curLiters)} → ${formatNum(nextLiters)} L`;
   litDeltaEl.textContent = isOwnerUser()
-    ? `+${formatNum(addedLiters)} L ke ${formatRp(tier.pricePerLiter)}/L • Modal Mix: ${formatRp(nextAvgCost)}/L`
+    ? `+${formatNum(addedLiters)} L • Modal Mix: ${formatRp(nextTotalVal)} ÷ ${formatNum(nextLiters)} L = ${formatRp(nextAvgCost)}/L`
     : `+${formatNum(addedLiters)} L ke kotak ${formatRp(tier.pricePerLiter)}/L`;
 
   if (btn) {
@@ -6434,14 +7079,20 @@ async function performOpenBag(riceId, bags, note = '', explicitTierId = '') {
       return false;
     }
   } else {
+    const kgBag = getKgPerBag(rice);
+    const totalAddedKg = round2(qty * kgBag);
+    const exactAddedLiters = round2(totalAddedKg * DEFAULT_LITERS_PER_KG);
     const addedValue = Math.round(qty * (Number(rice.costPerBag) || 0));
-    const prevLiters = Number(tier.stockLiters) || 0;
-    const prevAvgCost = Number(tier.avgCostPerLiter) || 0;
-    const prevVal = prevLiters * prevAvgCost;
+    const prevLiters = round2(Number(tier.stockLiters) || 0);
+    const prevAvgCost = Math.round(Number(tier.avgCostPerLiter) || 0);
+    const prevVal = getTierCostValue(tier);
 
     rice.stockBags = Math.max(0, round2((rice.stockBags || 0) - qty));
-    tier.stockLiters = round2(prevLiters + addedLiters);
-    tier.avgCostPerLiter = tier.stockLiters > 0 ? Math.round((prevVal + addedValue) / tier.stockLiters) : Math.round(getCostPerLiter(rice));
+    const newLiters = round2(prevLiters + exactAddedLiters);
+    const newTotalVal = round2(prevVal + addedValue);
+    tier.stockLiters = newLiters;
+    tier.stockCostValue = newTotalVal;
+    tier.avgCostPerLiter = newLiters > 0 ? Math.round(newTotalVal / newLiters) : Math.round(getCostPerLiter(rice));
 
     const names = (tier.mixNotes || '').replace(/^Mix:\s*/i, '').split('+').map(s => s.trim()).filter(Boolean);
     if (!names.some(n => n.toLowerCase() === rice.name.toLowerCase())) names.push(rice.name);
@@ -6489,11 +7140,12 @@ async function deleteBagOpen(id) {
       if (rice) rice.stockBags = round2((rice.stockBags || 0) + (Number(entry.bags) || 0));
       const tier = (state.retailTiers || []).find(t => t.id === entry.tierId || t.name === entry.tierName);
       if (tier) {
-        const curL = Number(tier.stockLiters) || 0;
-        const curV = curL * (Number(tier.avgCostPerLiter) || 0);
+        const curL = round2(Number(tier.stockLiters) || 0);
+        const curV = getTierCostValue(tier);
         const remL = Math.max(0, round2(curL - (Number(entry.addedLiters) || 0)));
-        const remV = Math.max(0, curV - (Number(entry.addedValue) || 0));
+        const remV = remL > 0 ? Math.max(0, round2(curV - (Number(entry.addedValue) || 0))) : 0;
         tier.stockLiters = remL;
+        tier.stockCostValue = remV;
         if (remL > 0 && remV > 0) tier.avgCostPerLiter = Math.round(remV / remL);
         else if (entry.prevAvgCost > 0) tier.avgCostPerLiter = entry.prevAvgCost;
       }
@@ -6940,36 +7592,39 @@ function renderRetailTierList() {
   }
 
   container.innerHTML = tiers.map(t => {
-    const val = Math.round((Number(t.stockLiters) || 0) * (Number(t.pricePerLiter) || 0));
+    const liters = round2(Number(t.stockLiters) || 0);
+    const val = Math.round(liters * (Number(t.pricePerLiter) || 0));
     const profitL = (Number(t.pricePerLiter) || 0) - (Number(t.avgCostPerLiter) || 0);
-    const isLow = (Number(t.stockLiters) || 0) < 10;
+    const isEmpty = liters <= 0;
+    const isLow = liters < 10;
+    const statusPill = isEmpty
+      ? '<span class="tier-stock-pill empty">Kosong</span>'
+      : (isLow ? '<span class="tier-stock-pill low">Tipis</span>' : '<span class="tier-stock-pill ok">Siap Jual</span>');
     return `
-      <div class="rice-card ${isLow ? 'low-stock' : ''}">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
-          <div>
-            <div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              ${escapeHtml(t.name)}
-              ${isLow ? '<span class="badge badge-danger">Kotak Tipis</span>' : ''}
-            </div>
-            <div style="font-size:12px;color:var(--text-muted);font-weight:600;">${escapeHtml(t.mixNotes || 'Belum ada catatan mix')}</div>
+      <div class="tier-stock-card ${isLow ? 'low-stock' : ''}">
+        <div class="tier-stock-head">
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:800;font-size:15px;color:var(--text);line-height:1.25;word-break:break-word;">${escapeHtml(t.name)}</div>
+            <div style="font-size:12px;color:var(--text-muted);font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.mixNotes || 'Siap diisi / mix karung')}</div>
           </div>
+          ${statusPill}
         </div>
-        <div class="rice-metrics">
-          <div class="rice-metric amber">
-            <div class="meta-label" style="color:#92400e;">Harga Jual / Liter</div>
-            <div style="font-weight:800;color:var(--accent-dark);font-size:15px;">${formatRp(t.pricePerLiter)}/L</div>
-            ${owner ? `<div style="font-size:11px;font-weight:700;color:#92400e;">Laba: +${formatRp(profitL)}/L</div>` : '<div style="font-size:11px;font-weight:700;color:#92400e;">Harga Eceran Aktif</div>'}
+        <div class="tier-stock-metrics">
+          <div class="tier-stock-metric price">
+            <div class="meta-label" style="color:#92400e;font-size:11px;">Harga Jual</div>
+            <div class="metric-val" style="color:var(--accent-dark);">${formatRp(t.pricePerLiter)}<span style="font-size:11.5px;font-weight:700;">/L</span></div>
+            ${owner ? `<div class="metric-sub" style="color:#92400e;">Laba +${formatRp(profitL)}/L</div>` : '<div class="metric-sub" style="color:#92400e;">Harga Eceran</div>'}
           </div>
-          <div class="rice-metric" style="background:#fffbeb;border-color:#fde68a;">
-            <div class="meta-label" style="color:#92400e;">Stok Kotak Eceran</div>
-            <div style="font-weight:800;color:#b45309;font-size:15px;">${formatNum(t.stockLiters)} Liter</div>
-            ${owner ? `<div style="font-size:11px;font-weight:700;color:var(--text-muted);">Modal Mix: ${formatRp(t.avgCostPerLiter)}/L</div>` : `<div style="font-size:11px;font-weight:700;color:var(--text-muted);">Siap jual: ${Math.floor(Number(t.stockLiters) || 0)} L</div>`}
+          <div class="tier-stock-metric">
+            <div class="meta-label" style="font-size:11px;">Stok Kotak</div>
+            <div class="metric-val" style="color:${isEmpty ? 'var(--danger)' : '#b45309'};">${formatNum(liters)} L</div>
+            ${owner ? `<div class="metric-sub">Modal ${formatRp(t.avgCostPerLiter)}/L</div>` : `<div class="metric-sub">Siap: ${Math.floor(liters)} L</div>`}
           </div>
         </div>
         ${owner ? `
-        <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:#92400e;background:var(--accent-soft);padding:6px 10px;border-radius:8px;border:1px solid #fde68a;">
-          <span>Perkiraan Nilai Stok Kotak (Harga Jual)</span>
-          <span>${formatRp(val)}</span>
+        <div class="tier-stock-footer">
+          <span>Nilai Stok (Harga Jual)</span>
+          <span style="white-space:nowrap;">${formatRp(val)}</span>
         </div>` : ''}
       </div>
     `;
@@ -7027,7 +7682,8 @@ async function saveRetailTier() {
     return;
   }
 
-  const payload = { name, pricePerLiter, avgCostPerLiter, stockLiters, mixNotes };
+  const stockCostValue = stockLiters > 0 ? round2(stockLiters * avgCostPerLiter) : 0;
+  const payload = { name, pricePerLiter, avgCostPerLiter, stockLiters, stockCostValue, mixNotes };
 
   if (isServerOnline) {
     try {
@@ -7147,25 +7803,25 @@ function setModalKgPreset(kg) {
 
 function onModalKgOrRatioChange() {
   const kg = Math.max(0, parseFloat(document.getElementById('mRiceKg').value) || 0);
-  const ratio = Math.max(0.1, parseFloat(document.getElementById('mRiceRatio').value) || DEFAULT_LITERS_PER_KG);
+  const ratio = DEFAULT_LITERS_PER_KG;
+  const ratioEl = document.getElementById('mRiceRatio');
+  if (ratioEl) ratioEl.value = ratio;
   const conv = round2(kg * ratio);
   document.getElementById('mRiceConv').value = conv;
   updateRiceModalPreview();
 }
 
 function onModalManualLiterChange() {
-  const kg = parseFloat(document.getElementById('mRiceKg').value) || 0;
-  const conv = parseFloat(document.getElementById('mRiceConv').value) || 0;
-  if (kg > 0 && conv > 0) {
-    document.getElementById('mRiceRatio').value = round2(conv / kg);
-  }
-  updateRiceModalPreview();
+  // Kalibrasi tetap 1 Kg = 1,25 L
+  onModalKgOrRatioChange();
 }
 
 function updateRiceModalPreview() {
   const kg = parseFloat(document.getElementById('mRiceKg').value) || 0;
-  const ratio = parseFloat(document.getElementById('mRiceRatio').value) || DEFAULT_LITERS_PER_KG;
-  const conv = parseFloat(document.getElementById('mRiceConv').value) || round2(kg * ratio);
+  const ratio = DEFAULT_LITERS_PER_KG;
+  const conv = round2(kg * ratio);
+  const convEl = document.getElementById('mRiceConv');
+  if (convEl) convEl.value = conv;
   const costBag = parseFloat(document.getElementById('mRiceCostBag').value) || 0;
   const sellBag = parseFloat(document.getElementById('mRiceSellBag').value) || 0;
 
@@ -7315,8 +7971,8 @@ async function saveRiceType() {
   const id = document.getElementById('editRiceId').value;
   const name = document.getElementById('mRiceName').value.trim();
   const kgPerBag = Math.max(0.1, round2(parseFloat(document.getElementById('mRiceKg').value) || DEFAULT_KG_PER_BAG));
-  const litersPerKg = Math.max(0.1, round2(parseFloat(document.getElementById('mRiceRatio').value) || DEFAULT_LITERS_PER_KG));
-  const conv = Math.max(0.1, round2(parseFloat(document.getElementById('mRiceConv').value) || (kgPerBag * litersPerKg)));
+  const litersPerKg = DEFAULT_LITERS_PER_KG;
+  const conv = round2(kgPerBag * DEFAULT_LITERS_PER_KG);
   const costPerBag = Math.max(0, Math.round(parseFloat(document.getElementById('mRiceCostBag').value) || 0));
   const sellPerBag = Math.max(0, Math.round(parseFloat(document.getElementById('mRiceSellBag').value) || 0));
   const stockBags = Math.max(0, round2(parseFloat(document.getElementById('mRiceStockBags').value) || 0));
@@ -7579,12 +8235,12 @@ function renderDailyStockValuation() {
   if (retailBody) {
     retailBody.innerHTML = retailItems.map(item => `
       <tr>
-        <td style="font-weight:800;">
+        <td class="wrap-cell" style="font-weight:800;">
           ${escapeHtml(item.name)}
-          <div style="font-size:10px;color:var(--text-muted);font-weight:600;">${escapeHtml(item.mixNotes || '')}</div>
+          <div style="font-size:10.5px;color:var(--text-muted);font-weight:600;line-height:1.25;">${escapeHtml(item.mixNotes || '')}</div>
         </td>
         <td class="num-right" style="font-weight:800;color:#b45309;">${formatNum(item.stockLiters)} L</td>
-        <td class="num-right" style="color:var(--accent-dark);font-weight:700;">${formatRp(item.pricePerLiter)}/L</td>
+        <td class="num-right" style="color:var(--accent-dark);font-weight:700;">${formatRp(item.pricePerLiter)}</td>
         <td class="num-right" style="font-weight:800;">${formatRp(item.retailValue)}</td>
       </tr>
     `).join('');
@@ -7874,25 +8530,28 @@ async function deleteSale(id) {
     const tx = state.sales.find(s => s.id === id);
     if (tx && Array.isArray(tx.items)) {
       tx.items.forEach(item => {
+        const restoreQty = round2(Number(item.stockDeducted !== undefined ? item.stockDeducted : item.qty) || 0);
+        if (restoreQty <= 0) return;
         if (item.mode === 'karung') {
-          const rice = state.riceTypes.find(r => r.id === item.riceId);
+          const rice = findMatchingRiceType(state.riceTypes, item);
           if (rice) {
             if (tx.source === 'warung_icih') {
-              rice.stockBagsIcih = round2((rice.stockBagsIcih || 0) + item.qty);
+              rice.stockBagsIcih = round2((Number(rice.stockBagsIcih) || 0) + restoreQty);
             } else {
-              rice.stockBags = round2((rice.stockBags || 0) + item.qty);
+              rice.stockBags = round2((Number(rice.stockBags) || 0) + restoreQty);
             }
           }
         } else {
-          const tier = (state.retailTiers || []).find(t => t.id === (item.tierId || item.riceId));
-          if (tier) tier.stockLiters = round2((tier.stockLiters || 0) + item.qty);
+          restoreRetailStockLiters(state.retailTiers, item);
         }
       });
+      syncLocalSnapshotForBackdate(tx.date, tx.items, +1);
     }
     if (tx && tx.source === 'warung_icih') {
       state.icihPayments = (state.icihPayments || []).filter(p => p.linkedSaleId !== id && p.id !== tx.linkedIcihPaymentId);
     }
     state.sales = state.sales.filter(s => s.id !== id);
+    lastStateFingerprint = computeStateFingerprint(state);
     saveLocalCache();
     refreshAllViews();
   }
@@ -8069,6 +8728,23 @@ window.addEventListener('DOMContentLoaded', () => {
   setSaleMode('liter');
   setPaymentMethod('tunai');
   initAuthSession();
+
+  // Sinkronisasi otomatis lintas tab / akun (offline localStorage & server)
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY && currentUser && (!isServerOnline || forceOfflineMode)) {
+      syncStateFromServer({ silent: true, preserveForms: true });
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && currentUser) {
+      syncStateFromServer({ silent: true, preserveForms: true });
+    }
+  });
+  window.addEventListener('focus', () => {
+    if (currentUser) {
+      syncStateFromServer({ silent: true, preserveForms: true });
+    }
+  });
 });
 
   </script>

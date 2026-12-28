@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DUTA BERAS SRIKANDI — Kasir, Kas Harian & Rekap Laba</title>
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=17" />
 </head>
 <body class="is-logged-out">
 
@@ -36,7 +36,7 @@
       <button type="submit" id="btnLoginSubmit" class="btn btn-brand btn-block" style="font-size:16px;">🔐 MASUK APLIKASI</button>
 
       <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);text-align:center;font-size:11.5px;color:var(--text-muted);font-weight:600;line-height:1.5;">
-        Masuk sebagai <b>Kasir</b> (Kasir, Kas Keluar, Buka Karung & Pindah Warung Icih)<br/>atau <b>Owner Toko</b> (Akses Semua Menu).
+        Masuk sebagai <b>Kasir</b> (Kasir, Kas Keluar, Buka Karung & Pindah Warung Icih)<br/>atau <b>Owner Toko</b> (Rekap & Laba, Beli & Stok, Kas Keluar & Kelola Akun).
       </div>
     </form>
   </div>
@@ -129,9 +129,12 @@
         <span id="pulseDrawer" class="pulse-val">Rp 0</span>
       </div>
       <div id="pulseStockItem" class="pulse-item pulse-item-stock">
-        <span id="pulseStockLabel" class="pulse-label">Sisa Stok Fisik</span>
-        <span id="pulseStockQty" class="pulse-val" style="color:#86efac;">0 Karung • 0 Liter</span>
-        <span id="pulseStockVal" style="font-size:12px;color:#fde68a;font-weight:800;">Nilai: Rp 0</span>
+        <div style="min-width:0;flex:1;">
+          <span id="pulseStockLabel" class="pulse-label">Sisa Stok Fisik</span>
+          <span id="pulseStockQty" class="pulse-val" style="display:block;color:#86efac;">Girang: 0 Krg • Icih: 0 Krg</span>
+          <span id="pulseStockRetailQty" style="display:block;font-size:14px;font-weight:900;color:#fde68a;margin-top:1px;">⚖️ Stok Beras Eceran: 0 Liter</span>
+        </div>
+        <span id="pulseStockVal" style="font-size:12px;color:#fef08a;font-weight:800;white-space:nowrap;">Nilai: Rp 0</span>
       </div>
     </div>
   </div>
@@ -213,7 +216,7 @@
                 <span>Pilih Tipe Harga Beras Eceran (Per Liter)</span>
                 <span id="kasirLowTierBadge" class="badge badge-danger hidden">Kotak Tipis</span>
               </label>
-              <div id="kasirRetailTierGrid" class="grid-2" style="gap:8px;margin-bottom:8px;"></div>
+              <div id="kasirRetailTierGrid" class="tier-grid"></div>
               <div id="kasirTierStockInfo" class="helper-text" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700;">
                 <span>Kotak: -</span>
                 <span>Harga: -</span>
@@ -506,9 +509,9 @@
           <div class="field" style="margin-bottom:12px;">
             <label class="field-label" for="buyConvInput">
               <span>Liter / Karung</span>
-              <span class="badge badge-brand">Otomatis</span>
+              <span class="badge badge-brand">1 kg = 1,25 L</span>
             </label>
-            <input type="number" id="buyConvInput" min="1" step="0.25" value="31.25" oninput="onBuyManualLiterChange()" class="input" style="background:var(--brand-soft);border-color:var(--brand);color:var(--brand-darker);" />
+            <input type="number" id="buyConvInput" min="1" step="0.25" value="31.25" readonly class="input" style="background:var(--brand-soft);border-color:var(--brand);color:var(--brand-darker);" />
           </div>
 
           <!-- Total Konversi Otomatis untuk Seluruh Karung yang Dibeli -->
@@ -1013,13 +1016,13 @@
 
           <div style="font-size:12px;font-weight:800;color:#92400e;margin-bottom:6px;">2. Stok Kotak Eceran (Berdasarkan Harga Jual)</div>
           <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table compact-mobile">
               <thead>
                 <tr>
-                  <th>Tipe Harga Eceran</th>
-                  <th class="num-right">Kotak (L)</th>
-                  <th class="num-right">Harga Jual/L</th>
-                  <th class="num-right">Nilai Jual</th>
+                  <th>Tipe Eceran</th>
+                  <th class="num-right">Stok</th>
+                  <th class="num-right">Harga/L</th>
+                  <th class="num-right">Nilai</th>
                 </tr>
               </thead>
               <tbody id="dailyStockRetailBody"></tbody>
@@ -1145,8 +1148,8 @@
           <input type="number" id="mRiceKg" step="0.5" value="25" oninput="onModalKgOrRatioChange()" class="input input-amber" />
         </div>
         <div>
-          <label class="field-label" for="mRiceRatio">Rasio (Liter/kg)</label>
-          <input type="number" id="mRiceRatio" step="0.01" value="1.25" oninput="onModalKgOrRatioChange()" class="input" />
+          <label class="field-label" for="mRiceRatio">Kalibrasi (1 kg = 1,25 L)</label>
+          <input type="number" id="mRiceRatio" step="0.01" value="1.25" readonly class="input" style="background:var(--surface-alt);color:var(--brand-darker);" />
         </div>
       </div>
       <div class="grid-4" style="margin-bottom:10px;">
@@ -1159,9 +1162,9 @@
         <div>
           <label class="field-label" for="mRiceConv">
             <span>Konversi (Liter)</span>
-            <span class="badge badge-brand">Auto</span>
+            <span class="badge badge-brand">1 kg = 1,25 L</span>
           </label>
-          <input type="number" id="mRiceConv" step="0.25" value="31.25" oninput="onModalManualLiterChange()" class="input" style="background:var(--brand-soft);border-color:var(--brand);" />
+          <input type="number" id="mRiceConv" step="0.25" value="31.25" readonly class="input" style="background:var(--brand-soft);border-color:var(--brand);" />
         </div>
         <div>
           <label class="field-label" for="mRiceCostBag">Modal / Karung (Rp)</label>
@@ -1490,8 +1493,8 @@
         </div>
         <div class="grid-2" style="padding-top:8px;border-top:1px dashed #86efac;">
           <div>
-            <label class="field-label" for="buyLitersPerKgInput" style="font-size:12px;">Rasio kg → L</label>
-            <input type="number" id="buyLitersPerKgInput" min="0.5" max="2" step="0.01" value="1.25" oninput="onBuyKgChange()" class="input" style="min-height:40px;font-size:14px;" />
+            <label class="field-label" for="buyLitersPerKgInput" style="font-size:12px;">Kalibrasi Tetap (1 kg = 1,25 L)</label>
+            <input type="number" id="buyLitersPerKgInput" value="1.25" readonly class="input" style="min-height:40px;font-size:14px;background:var(--surface-alt);color:var(--brand-darker);" />
           </div>
           <div>
             <label class="field-label" for="icihPaySpreadInput" style="font-size:12px;">Spread Icih (Rp/Krg)</label>
@@ -1556,6 +1559,6 @@
   <!-- Toast Notifikasi -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=26"></script>
+  <script src="app.js?v=31"></script>
 </body>
 </html>

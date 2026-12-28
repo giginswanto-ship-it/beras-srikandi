@@ -116,7 +116,8 @@ function sanitizeStateForKasir(db) {
     })),
     retailTiers: (db.retailTiers || []).map(t => ({
       ...t,
-      avgCostPerLiter: 0
+      avgCostPerLiter: 0,
+      stockCostValue: 0
     })),
     sales: (db.sales || []).map(s => ({
       ...s,
@@ -261,18 +262,213 @@ const DEFAULT_DB = {
   users: getDefaultUsers()
 };
 
+function getTierCostValue(t) {
+  const liters = Math.max(0, round2(Number(t && t.stockLiters) || 0));
+  if (liters <= 0) return 0;
+  const rawVal = Number(t && t.stockCostValue);
+  if (Number.isFinite(rawVal) && rawVal > 0) return round2(rawVal);
+  return round2(liters * Math.max(0, Number(t && t.avgCostPerLiter) || 0));
+}
+
 function normalizeTier(t) {
   const pricePerLiter = Math.max(0, Math.round(Number(t.pricePerLiter) || 0));
   const avgCostPerLiter = Math.max(0, Math.round(Number(t.avgCostPerLiter) || 0));
   const stockLiters = Math.max(0, round2(Number(t.stockLiters) || 0));
+  const rawCostVal = Number(t.stockCostValue);
+  const stockCostValue = stockLiters > 0
+    ? (Number.isFinite(rawCostVal) && rawCostVal > 0 ? round2(rawCostVal) : round2(stockLiters * avgCostPerLiter))
+    : 0;
   return {
     id: t.id || ('t' + Date.now()),
     name: String(t.name || `Eceran Rp ${pricePerLiter.toLocaleString('id-ID')}`).trim(),
     pricePerLiter,
     avgCostPerLiter,
     stockLiters,
+    stockCostValue,
     mixNotes: String(t.mixNotes || '').trim()
   };
+}
+
+function findMatchingRetailTier(retailTiers, item) {
+  const list = Array.isArray(retailTiers) ? retailTiers : [];
+  if (!item || list.length === 0) return null;
+  if (item.tierId) {
+    const byTierId = list.find(t => t.id === item.tierId);
+    if (byTierId) return byTierId;
+  }
+  if (item.riceId) {
+    const byRiceId = list.find(t => t.id === item.riceId);
+    if (byRiceId) return byRiceId;
+  }
+  const normName = String(item.riceName || item.tierName || '').trim().toLowerCase();
+  if (normName) {
+    const byName = list.find(t => String(t.name || '').trim().toLowerCase() === normName);
+    if (byName) return byName;
+  }
+  const unitPrice = Math.round(Number(item.pricePerUnit) || 0);
+  if (unitPrice > 0) {
+    const byPrice = list.find(t => Math.round(Number(t.pricePerLiter) || 0) === unitPrice);
+    if (byPrice) return byPrice;
+  }
+  return null;
+}
+
+function findMatchingRiceType(riceTypes, item) {
+  const list = Array.isArray(riceTypes) ? riceTypes : [];
+  if (!item || list.length === 0) return null;
+  if (item.riceId) {
+    const byId = list.find(r => r.id === item.riceId);
+    if (byId) return byId;
+  }
+  const normName = String(item.riceName || '').trim().toLowerCase();
+  if (normName) {
+    const byName = list.find(r => String(r.name || '').trim().toLowerCase() === normName);
+    if (byName) return byName;
+  }
+  return null;
+}
+
+function deductRetailStockLiters(retailTiers, primaryTier, qty) {
+  const deductions = [];
+  let remaining = round2(Math.max(0, Number(qty) || 0));
+  if (remaining <= 0 || !Array.isArray(retailTiers)) {
+    return { deductions, totalDeducted: 0, remaining };
+  }
+
+  // 1. Potong dari kotak tipe harga terpilih terlebih dahulu
+  if (primaryTier) {
+    const avail = round2(Math.max(0, Number(primaryTier.stockLiters) || 0));
+    const take = round2(Math.min(avail, remaining));
+    if (take > 0) {
+      const prevCostVal = getTierCostValue(primaryTier);
+      const nextLiters = Math.max(0, round2(avail - take));
+      const deductedCostVal = nextLiters <= 0 ? prevCostVal : round2(prevCostVal * (take / avail));
+      primaryTier.stockLiters = nextLiters;
+      primaryTier.stockCostValue = nextLiters <= 0 ? 0 : Math.max(0, round2(prevCostVal - deductedCostVal));
+      deductions.push({ tierId: primaryTier.id, tierName: primaryTier.name, qty: take, costValue: deductedCostVal });
+      remaining = round2(remaining - take);
+    }
+  }
+
+  // 2. Jika kotak terpilih habis/kurang, otomatis potong dari kotak eceran lain yang masih berstok
+  //    (prioritas selisih harga terdekat dengan kotak yang dijual, lalu stok terbesar)
+  if (remaining > 0) {
+    const targetPrice = primaryTier ? (Number(primaryTier.pricePerLiter) || 0) : 0;
+    const candidates = retailTiers
+      .filter(t => (!primaryTier || t.id !== primaryTier.id) && (Number(t.stockLiters) || 0) > 0)
+      .sort((a, b) => {
+        const diffA = Math.abs((Number(a.pricePerLiter) || 0) - targetPrice);
+        const diffB = Math.abs((Number(b.pricePerLiter) || 0) - targetPrice);
+        if (diffA !== diffB) return diffA - diffB;
+        return (Number(b.stockLiters) || 0) - (Number(a.stockLiters) || 0);
+      });
+
+    for (const cand of candidates) {
+      if (remaining <= 0) break;
+      const avail = round2(Math.max(0, Number(cand.stockLiters) || 0));
+      const take = round2(Math.min(avail, remaining));
+      if (take > 0) {
+        const prevCostVal = getTierCostValue(cand);
+        const nextLiters = Math.max(0, round2(avail - take));
+        const deductedCostVal = nextLiters <= 0 ? prevCostVal : round2(prevCostVal * (take / avail));
+        cand.stockLiters = nextLiters;
+        cand.stockCostValue = nextLiters <= 0 ? 0 : Math.max(0, round2(prevCostVal - deductedCostVal));
+        deductions.push({ tierId: cand.id, tierName: cand.name, qty: take, costValue: deductedCostVal });
+        remaining = round2(remaining - take);
+      }
+    }
+  }
+
+  const totalDeducted = round2(deductions.reduce((s, d) => s + d.qty, 0));
+  return { deductions, totalDeducted, remaining };
+}
+
+function restoreRetailStockLiters(retailTiers, item) {
+  if (!Array.isArray(retailTiers) || !item) return;
+  if (Array.isArray(item.stockDeductions) && item.stockDeductions.length > 0) {
+    for (const d of item.stockDeductions) {
+      const q = round2(Number(d.qty) || 0);
+      if (q <= 0) continue;
+      const t = retailTiers.find(x => x.id === d.tierId)
+        || (d.tierName ? retailTiers.find(x => String(x.name || '').trim().toLowerCase() === String(d.tierName).trim().toLowerCase()) : null);
+      if (t) {
+        const prevCostVal = getTierCostValue(t);
+        const addCostVal = Number(d.costValue) > 0 ? round2(Number(d.costValue)) : round2(q * (Number(t.avgCostPerLiter) || 0));
+        t.stockLiters = round2((Number(t.stockLiters) || 0) + q);
+        t.stockCostValue = round2(prevCostVal + addCostVal);
+        if (t.stockLiters > 0 && t.stockCostValue > 0) {
+          t.avgCostPerLiter = Math.round(t.stockCostValue / t.stockLiters);
+        }
+      }
+    }
+    return;
+  }
+  const restoreQty = round2(Number(item.stockDeducted !== undefined ? item.stockDeducted : item.qty) || 0);
+  if (restoreQty <= 0) return;
+  const tier = findMatchingRetailTier(retailTiers, item);
+  if (tier) {
+    const prevCostVal = getTierCostValue(tier);
+    const addCostVal = round2(restoreQty * (Number(tier.avgCostPerLiter) || 0));
+    tier.stockLiters = round2((Number(tier.stockLiters) || 0) + restoreQty);
+    tier.stockCostValue = round2(prevCostVal + addCostVal);
+  }
+}
+
+function syncSnapshotForBackdate(db, dateStr, items, direction) {
+  const todayStr = getLocalDateStr();
+  if (!dateStr || dateStr === todayStr) return;
+  const snap = db.dailyStockSnapshots && db.dailyStockSnapshots[dateStr];
+  if (!snap || !Array.isArray(items) || items.length === 0) return;
+
+  for (const item of items) {
+    if (item.mode === 'karung') {
+      const deltaQty = round2(Number(item.stockDeducted !== undefined ? item.stockDeducted : item.qty) || 0);
+      if (deltaQty <= 0) continue;
+      const bItem = (snap.bagItems || []).find(b => b.riceId === item.riceId || (b.name && b.name === item.riceName));
+      if (bItem) {
+        bItem.stockBags = Math.max(0, round2((Number(bItem.stockBags) || 0) + direction * deltaQty));
+        bItem.totalItemBags = round2((Number(bItem.stockBags) || 0) + (Number(bItem.stockBagsIcih) || 0));
+        bItem.girangValue = Math.round(bItem.stockBags * (Number(bItem.costPerBag) || 0));
+        bItem.bagsValue = bItem.girangValue + (Number(bItem.icihValue) || 0);
+      }
+    } else if (Array.isArray(item.stockDeductions) && item.stockDeductions.length > 0) {
+      for (const d of item.stockDeductions) {
+        const dq = round2(Number(d.qty) || 0);
+        if (dq <= 0) continue;
+        const rItem = (snap.retailItems || []).find(r =>
+          (d.tierId && r.tierId === d.tierId) ||
+          (d.tierName && String(r.name || '').trim().toLowerCase() === String(d.tierName).trim().toLowerCase())
+        );
+        if (rItem) {
+          rItem.stockLiters = Math.max(0, round2((Number(rItem.stockLiters) || 0) + direction * dq));
+          rItem.retailValue = Math.round(rItem.stockLiters * (Number(rItem.pricePerLiter) || 0));
+        }
+      }
+    } else {
+      const deltaQty = round2(Number(item.stockDeducted !== undefined ? item.stockDeducted : item.qty) || 0);
+      if (deltaQty <= 0) continue;
+      const rItem = (snap.retailItems || []).find(r =>
+        (item.tierId && r.tierId === item.tierId) ||
+        (item.riceName && String(r.name || '').trim().toLowerCase() === String(item.riceName).trim().toLowerCase()) ||
+        (Number(item.pricePerUnit) > 0 && Math.round(Number(r.pricePerLiter) || 0) === Math.round(Number(item.pricePerUnit)))
+      );
+      if (rItem) {
+        rItem.stockLiters = Math.max(0, round2((Number(rItem.stockLiters) || 0) + direction * deltaQty));
+        rItem.retailValue = Math.round(rItem.stockLiters * (Number(rItem.pricePerLiter) || 0));
+      }
+    }
+  }
+
+  snap.totalBagsGirang = round2((snap.bagItems || []).reduce((s, b) => s + (Number(b.stockBags) || 0), 0));
+  snap.totalBagsIcih = round2((snap.bagItems || []).reduce((s, b) => s + (Number(b.stockBagsIcih) || 0), 0));
+  snap.totalBags = round2(snap.totalBagsGirang + snap.totalBagsIcih);
+  snap.totalBagsGirangValue = Math.round((snap.bagItems || []).reduce((s, b) => s + (Number(b.girangValue) || 0), 0));
+  snap.totalBagsIcihValue = Math.round((snap.bagItems || []).reduce((s, b) => s + (Number(b.icihValue) || 0), 0));
+  snap.totalBagsValue = snap.totalBagsGirangValue + snap.totalBagsIcihValue;
+  snap.totalLiters = round2((snap.retailItems || []).reduce((s, r) => s + (Number(r.stockLiters) || 0), 0));
+  snap.totalRetailValue = Math.round((snap.retailItems || []).reduce((s, r) => s + (Number(r.retailValue) || 0), 0));
+  snap.totalStockValue = snap.totalBagsValue + snap.totalRetailValue;
+  snap.updatedAt = getLocalTimeStr();
 }
 
 function buildStockSnapshot(riceTypes, retailTiers) {
@@ -358,14 +554,10 @@ function buildStockSnapshot(riceTypes, retailTiers) {
 }
 
 function normalizeRice(r) {
-  const kgPerBag = Math.max(0.1, Number(r.kgPerBag) || DEFAULT_KG_PER_BAG);
-  const rawLitersPerKg = Number(r.litersPerKg);
-  const litersPerKg = rawLitersPerKg > 0
-    ? rawLitersPerKg
-    : (Number(r.litersPerBag) > 0 ? round2(Number(r.litersPerBag) / kgPerBag) : DEFAULT_LITERS_PER_KG);
-  const litersPerBag = Number(r.litersPerBag) > 0
-    ? round2(Number(r.litersPerBag))
-    : round2(kgPerBag * litersPerKg);
+  const kgPerBag = Math.max(0.1, round2(Number(r.kgPerBag) || DEFAULT_KG_PER_BAG));
+  // Kalibrasi tetap: 1 kg = 1,25 liter
+  const litersPerKg = DEFAULT_LITERS_PER_KG;
+  const litersPerBag = round2(kgPerBag * DEFAULT_LITERS_PER_KG);
   const stockBags = Math.max(0, round2(Number(r.stockBags) || 0));
   const stockBagsIcih = Math.max(0, round2(Number(r.stockBagsIcih) || 0));
   return {
@@ -884,10 +1076,8 @@ const server = http.createServer(async (req, res) => {
 
       const db = readDb();
       const kgPerBag = Math.max(0.1, round2(Number(body.kgPerBag) || DEFAULT_KG_PER_BAG));
-      const litersPerKg = Math.max(0.1, round2(Number(body.litersPerKg) || DEFAULT_LITERS_PER_KG));
-      const conv = body.litersPerBag !== undefined && Number(body.litersPerBag) > 0
-        ? round2(Number(body.litersPerBag))
-        : round2(kgPerBag * litersPerKg);
+      const litersPerKg = DEFAULT_LITERS_PER_KG;
+      const conv = round2(kgPerBag * DEFAULT_LITERS_PER_KG);
       const stockBags = Math.max(0, round2(Number(body.stockBags) || 0));
       const stockBagsIcih = Math.max(0, round2(Number(body.stockBagsIcih) || 0));
       const stockLiters = body.stockLiters !== undefined && body.stockLiters !== ''
@@ -922,12 +1112,8 @@ const server = http.createServer(async (req, res) => {
 
       if (body.name !== undefined) rice.name = String(body.name).trim() || rice.name;
       if (body.kgPerBag !== undefined) rice.kgPerBag = Math.max(0.1, round2(Number(body.kgPerBag) || rice.kgPerBag || DEFAULT_KG_PER_BAG));
-      if (body.litersPerKg !== undefined) rice.litersPerKg = Math.max(0.1, round2(Number(body.litersPerKg) || rice.litersPerKg || DEFAULT_LITERS_PER_KG));
-      if (body.litersPerBag !== undefined && Number(body.litersPerBag) > 0) {
-        rice.litersPerBag = round2(Number(body.litersPerBag));
-      } else if (body.kgPerBag !== undefined || body.litersPerKg !== undefined) {
-        rice.litersPerBag = round2((rice.kgPerBag || DEFAULT_KG_PER_BAG) * (rice.litersPerKg || DEFAULT_LITERS_PER_KG));
-      }
+      rice.litersPerKg = DEFAULT_LITERS_PER_KG;
+      rice.litersPerBag = round2((rice.kgPerBag || DEFAULT_KG_PER_BAG) * DEFAULT_LITERS_PER_KG);
       if (body.costPerBag !== undefined) rice.costPerBag = Math.max(0, Number(body.costPerBag) || 0);
       if (body.sellPerLiter !== undefined) rice.sellPerLiter = Math.max(0, Number(body.sellPerLiter) || 0);
       if (body.sellPerBag !== undefined) rice.sellPerBag = Math.max(0, Number(body.sellPerBag) || 0);
@@ -982,6 +1168,9 @@ const server = http.createServer(async (req, res) => {
       if (body.pricePerLiter !== undefined) tier.pricePerLiter = Math.max(0, Math.round(Number(body.pricePerLiter) || 0));
       if (body.avgCostPerLiter !== undefined) tier.avgCostPerLiter = Math.max(0, Math.round(Number(body.avgCostPerLiter) || 0));
       if (body.stockLiters !== undefined) tier.stockLiters = Math.max(0, round2(Number(body.stockLiters) || 0));
+      if (body.avgCostPerLiter !== undefined || body.stockLiters !== undefined) {
+        tier.stockCostValue = tier.stockLiters > 0 ? round2(tier.stockLiters * tier.avgCostPerLiter) : 0;
+      }
       if (body.mixNotes !== undefined) tier.mixNotes = String(body.mixNotes || '').trim();
 
       db.retailTiers.sort((a, b) => a.pricePerLiter - b.pricePerLiter);
@@ -1024,21 +1213,27 @@ const server = http.createServer(async (req, res) => {
         const qty = rawQty;
 
         if (mode === 'karung') {
-          const rice = db.riceTypes.find(r => r.id === rawItem.riceId);
-          const pricePerUnit = Number(rawItem.pricePerUnit) || (rice ? rice.sellPerBag : 0);
-          const costPerUnit = rice ? (Number(rice.costPerBag) || 0) : (Number(rawItem.costPerUnit) || 0);
+          const rice = findMatchingRiceType(db.riceTypes, rawItem);
+          if (!rice) {
+            return sendJson(res, 400, {
+              error: `Jenis beras karungan "${rawItem.riceName || rawItem.riceId || '-'}" tidak ditemukan di data stok`
+            });
+          }
+          const pricePerUnit = Number(rawItem.pricePerUnit) || (Number(rice.sellPerBag) || 0);
+          const costPerUnit = Number(rice.costPerBag) || 0;
           const subtotal = Math.round(qty * pricePerUnit);
           const itemCost = Math.round(qty * costPerUnit);
           const profit = subtotal - itemCost;
 
-          if (rice) {
-            rice.stockBags = Math.max(0, round2((rice.stockBags || 0) - qty));
-          }
+          const prevStock = round2(Number(rice.stockBags) || 0);
+          const nextStock = Math.max(0, round2(prevStock - qty));
+          const stockDeducted = round2(prevStock - nextStock);
+          rice.stockBags = nextStock;
 
           sanitizedItems.push({
-            riceId: rawItem.riceId,
+            riceId: rice.id,
             tierId: null,
-            riceName: rawItem.riceName || (rice ? rice.name : 'Beras Karung'),
+            riceName: rice.name,
             mode: 'karung',
             qty,
             unit: 'Karung',
@@ -1046,29 +1241,39 @@ const server = http.createServer(async (req, res) => {
             costPerUnit: Math.round(costPerUnit),
             subtotal,
             totalCost: itemCost,
-            profit
+            profit,
+            stockBefore: prevStock,
+            stockAfter: nextStock,
+            stockDeducted
           });
 
           total += subtotal;
           totalCost += itemCost;
           totalProfit += profit;
         } else {
-          // Penjualan eceran per liter mengikuti Tipe Harga Eceran (kotak mix)
-          const tier = db.retailTiers.find(t => t.id === (rawItem.tierId || rawItem.riceId));
-          const pricePerUnit = Number(rawItem.pricePerUnit) || (tier ? tier.pricePerLiter : 0);
-          const costPerUnit = tier ? (Number(tier.avgCostPerLiter) || 0) : (Number(rawItem.costPerUnit) || 0);
+          // Penjualan eceran per liter WAJIB terhubung ke Kotak Tipe Harga Eceran agar stok berkurang akurat
+          const tier = findMatchingRetailTier(db.retailTiers, rawItem);
+          if (!tier) {
+            return sendJson(res, 400, {
+              error: `Kotak beras eceran "${rawItem.riceName || rawItem.tierId || '-'}" tidak ditemukan di data stok`
+            });
+          }
+          const pricePerUnit = Number(rawItem.pricePerUnit) || (Number(tier.pricePerLiter) || 0);
+          const costPerUnit = Number(tier.avgCostPerLiter) || 0;
           const subtotal = Math.round(qty * pricePerUnit);
           const itemCost = Math.round(qty * costPerUnit);
           const profit = subtotal - itemCost;
 
-          if (tier) {
-            tier.stockLiters = Math.max(0, round2((tier.stockLiters || 0) - qty));
-          }
+          const prevTotalRetail = round2(db.retailTiers.reduce((s, t) => s + (Number(t.stockLiters) || 0), 0));
+          const prevTierStock = round2(Number(tier.stockLiters) || 0);
+          const { deductions, totalDeducted, remaining } = deductRetailStockLiters(db.retailTiers, tier, qty);
+          const nextTierStock = round2(Number(tier.stockLiters) || 0);
+          const nextTotalRetail = round2(db.retailTiers.reduce((s, t) => s + (Number(t.stockLiters) || 0), 0));
 
           sanitizedItems.push({
             riceId: null,
-            tierId: tier ? tier.id : (rawItem.tierId || null),
-            riceName: rawItem.riceName || (tier ? tier.name : `Eceran Rp ${Math.round(pricePerUnit).toLocaleString('id-ID')}/L`),
+            tierId: tier.id,
+            riceName: tier.name,
             mode: 'liter',
             qty,
             unit: 'Liter',
@@ -1076,7 +1281,14 @@ const server = http.createServer(async (req, res) => {
             costPerUnit: Math.round(costPerUnit),
             subtotal,
             totalCost: itemCost,
-            profit
+            profit,
+            stockBefore: prevTierStock,
+            stockAfter: nextTierStock,
+            totalRetailBefore: prevTotalRetail,
+            totalRetailAfter: nextTotalRetail,
+            stockDeducted: totalDeducted,
+            stockDeductions: deductions,
+            unfulfilledLiters: remaining
           });
 
           total += subtotal;
@@ -1111,14 +1323,27 @@ const server = http.createServer(async (req, res) => {
       };
 
       db.sales.unshift(tx);
-      writeDb(db);
+      syncSnapshotForBackdate(db, dateStr, sanitizedItems, -1);
+      const savedDb = writeDb(db);
       const respTx = isOwner ? tx : {
         ...tx,
         totalCost: 0,
         totalProfit: 0,
         items: tx.items.map(it => ({ ...it, costPerUnit: 0, totalCost: 0, profit: 0 }))
       };
-      return sendJson(res, 201, { sale: respTx, recap: isOwner ? computeDailyRecap(db, dateStr) : null });
+      const respRiceTypes = isOwner
+        ? savedDb.riceTypes
+        : savedDb.riceTypes.map(r => ({ ...r, costPerBag: 0 }));
+      const respRetailTiers = isOwner
+        ? savedDb.retailTiers
+        : savedDb.retailTiers.map(t => ({ ...t, avgCostPerLiter: 0, stockCostValue: 0 }));
+      return sendJson(res, 201, {
+        sale: respTx,
+        riceTypes: respRiceTypes,
+        retailTiers: respRetailTiers,
+        stockSnapshot: isOwner ? buildStockSnapshot(savedDb.riceTypes, savedDb.retailTiers) : null,
+        recap: isOwner ? computeDailyRecap(savedDb, dateStr) : null
+      });
     }
 
     if (pathname.startsWith('/api/sales/') && req.method === 'DELETE') {
@@ -1131,20 +1356,22 @@ const server = http.createServer(async (req, res) => {
 
       if (restoreStock && Array.isArray(tx.items)) {
         for (const item of tx.items) {
+          const restoreQty = round2(Number(item.stockDeducted !== undefined ? item.stockDeducted : item.qty) || 0);
+          if (restoreQty <= 0) continue;
           if (item.mode === 'karung') {
-            const rice = db.riceTypes.find(r => r.id === item.riceId);
+            const rice = findMatchingRiceType(db.riceTypes, item);
             if (rice) {
               if (tx.source === 'warung_icih') {
-                rice.stockBagsIcih = round2((rice.stockBagsIcih || 0) + (Number(item.qty) || 0));
+                rice.stockBagsIcih = round2((Number(rice.stockBagsIcih) || 0) + restoreQty);
               } else {
-                rice.stockBags = round2((rice.stockBags || 0) + (Number(item.qty) || 0));
+                rice.stockBags = round2((Number(rice.stockBags) || 0) + restoreQty);
               }
             }
           } else {
-            const tier = db.retailTiers.find(t => t.id === (item.tierId || item.riceId));
-            if (tier) tier.stockLiters = round2((tier.stockLiters || 0) + (Number(item.qty) || 0));
+            restoreRetailStockLiters(db.retailTiers, item);
           }
         }
+        syncSnapshotForBackdate(db, tx.date, tx.items, +1);
       }
 
       if (tx.source === 'warung_icih') {
@@ -1170,8 +1397,8 @@ const server = http.createServer(async (req, res) => {
         rice = db.riceTypes.find(r => (r.name || '').trim().toLowerCase() === newRiceName.toLowerCase());
         if (!rice) {
           const initKg = Math.max(0.1, round2(Number(body.kgPerBag) || DEFAULT_KG_PER_BAG));
-          const initRatio = Math.max(0.1, round2(Number(body.litersPerKg) || DEFAULT_LITERS_PER_KG));
-          const initConv = Number(body.litersPerBag) > 0 ? round2(Number(body.litersPerBag)) : round2(initKg * initRatio);
+          const initRatio = DEFAULT_LITERS_PER_KG;
+          const initConv = round2(initKg * DEFAULT_LITERS_PER_KG);
           rice = {
             id: 'r' + Date.now(),
             name: newRiceName,
@@ -1195,10 +1422,8 @@ const server = http.createServer(async (req, res) => {
 
       const bags = round2(Number(body.bags) || 0);
       const kgPerBag = Math.max(0.1, round2(Number(body.kgPerBag) || rice.kgPerBag || DEFAULT_KG_PER_BAG));
-      const litersPerKg = Math.max(0.1, round2(Number(body.litersPerKg) || rice.litersPerKg || DEFAULT_LITERS_PER_KG));
-      const conv = Number(body.litersPerBag) > 0
-        ? round2(Number(body.litersPerBag))
-        : round2(kgPerBag * litersPerKg);
+      const litersPerKg = DEFAULT_LITERS_PER_KG;
+      const conv = round2(kgPerBag * DEFAULT_LITERS_PER_KG);
       const priceBag = Math.max(0, Number(body.pricePerBag) || 0);
       const sellLiter = Number(body.sellPerLiter) || 0;
       const sellBag = Number(body.sellPerBag) || 0;
@@ -1317,20 +1542,23 @@ const server = http.createServer(async (req, res) => {
       }
 
       const kgPerBag = Number(rice.kgPerBag) || DEFAULT_KG_PER_BAG;
-      const litersPerBag = Number(body.litersPerBag) > 0
-        ? round2(Number(body.litersPerBag))
-        : (Number(rice.litersPerBag) || round2(kgPerBag * DEFAULT_LITERS_PER_KG));
-      const addedLiters = round2(bags * litersPerBag);
+      const totalAddedKg = round2(bags * kgPerBag);
+      const litersPerBag = round2(kgPerBag * DEFAULT_LITERS_PER_KG);
+      // Konversi total kg seluruh karung ke liter (1 kg = 1,25 L)
+      const addedLiters = round2(totalAddedKg * DEFAULT_LITERS_PER_KG);
       const addedValue = Math.round(bags * (Number(rice.costPerBag) || 0));
 
-      const prevLiters = Number(tier.stockLiters) || 0;
-      const prevAvgCost = Number(tier.avgCostPerLiter) || 0;
-      const prevValue = prevLiters * prevAvgCost;
+      const prevLiters = round2(Number(tier.stockLiters) || 0);
+      const prevAvgCost = Math.round(Number(tier.avgCostPerLiter) || 0);
+      const prevValue = getTierCostValue(tier);
 
       rice.stockBags = Math.max(0, round2((rice.stockBags || 0) - bags));
-      tier.stockLiters = round2(prevLiters + addedLiters);
-      tier.avgCostPerLiter = tier.stockLiters > 0
-        ? Math.round((prevValue + addedValue) / tier.stockLiters)
+      const newLiters = round2(prevLiters + addedLiters);
+      const newTotalCostValue = round2(prevValue + addedValue);
+      tier.stockLiters = newLiters;
+      tier.stockCostValue = newTotalCostValue;
+      tier.avgCostPerLiter = newLiters > 0
+        ? Math.round(newTotalCostValue / newLiters)
         : Math.round((Number(rice.costPerBag) || 0) / litersPerBag);
 
       // Catat komposisi mix beras di kotak eceran
@@ -1373,7 +1601,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, {
         bagOpen: isOwner ? entry : { ...entry, addedValue: 0, prevAvgCost: 0, newAvgCost: 0 },
         rice: isOwner ? rice : { ...rice, costPerBag: 0 },
-        tier: isOwner ? tier : { ...tier, avgCostPerLiter: 0 },
+        tier: isOwner ? tier : { ...tier, avgCostPerLiter: 0, stockCostValue: 0 },
         recap: isOwner ? computeDailyRecap(db, dateStr) : null
       });
     }
@@ -1415,11 +1643,12 @@ const server = http.createServer(async (req, res) => {
         oldRice.stockBags = round2((oldRice.stockBags || 0) + (Number(entry.bags) || 0));
       }
       if (oldTier) {
-        const curLiters = Number(oldTier.stockLiters) || 0;
-        const curVal = curLiters * (Number(oldTier.avgCostPerLiter) || 0);
+        const curLiters = round2(Number(oldTier.stockLiters) || 0);
+        const curVal = getTierCostValue(oldTier);
         const remLiters = Math.max(0, round2(curLiters - (Number(entry.addedLiters) || 0)));
-        const remVal = Math.max(0, curVal - (Number(entry.addedValue) || 0));
+        const remVal = remLiters > 0 ? Math.max(0, round2(curVal - (Number(entry.addedValue) || 0))) : 0;
         oldTier.stockLiters = remLiters;
+        oldTier.stockCostValue = remVal;
         if (remLiters > 0 && remVal > 0) {
           oldTier.avgCostPerLiter = Math.round(remVal / remLiters);
         } else if (entry.prevAvgCost > 0) {
@@ -1429,20 +1658,22 @@ const server = http.createServer(async (req, res) => {
 
       // 2. Terapkan nilai baru
       const kgPerBag = Number(newRice.kgPerBag) || DEFAULT_KG_PER_BAG;
-      const litersPerBag = Number(body.litersPerBag) > 0
-        ? round2(Number(body.litersPerBag))
-        : (Number(newRice.litersPerBag) || round2(kgPerBag * DEFAULT_LITERS_PER_KG));
-      const addedLiters = round2(newBags * litersPerBag);
+      const totalAddedKg = round2(newBags * kgPerBag);
+      const litersPerBag = round2(kgPerBag * DEFAULT_LITERS_PER_KG);
+      const addedLiters = round2(totalAddedKg * DEFAULT_LITERS_PER_KG);
       const addedValue = Math.round(newBags * (Number(newRice.costPerBag) || 0));
 
-      const prevLiters = Number(newTier.stockLiters) || 0;
-      const prevAvgCost = Number(newTier.avgCostPerLiter) || 0;
-      const prevValue = prevLiters * prevAvgCost;
+      const prevLiters = round2(Number(newTier.stockLiters) || 0);
+      const prevAvgCost = Math.round(Number(newTier.avgCostPerLiter) || 0);
+      const prevValue = getTierCostValue(newTier);
 
       newRice.stockBags = Math.max(0, round2((newRice.stockBags || 0) - newBags));
-      newTier.stockLiters = round2(prevLiters + addedLiters);
-      newTier.avgCostPerLiter = newTier.stockLiters > 0
-        ? Math.round((prevValue + addedValue) / newTier.stockLiters)
+      const newLiters = round2(prevLiters + addedLiters);
+      const newTotalCostValue = round2(prevValue + addedValue);
+      newTier.stockLiters = newLiters;
+      newTier.stockCostValue = newTotalCostValue;
+      newTier.avgCostPerLiter = newLiters > 0
+        ? Math.round(newTotalCostValue / newLiters)
         : Math.round((Number(newRice.costPerBag) || 0) / litersPerBag);
 
       const existingNames = (newTier.mixNotes || '')
@@ -1480,7 +1711,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         bagOpen: isOwner ? entry : { ...entry, addedValue: 0, prevAvgCost: 0, newAvgCost: 0 },
         rice: isOwner ? newRice : { ...newRice, costPerBag: 0 },
-        tier: isOwner ? newTier : { ...newTier, avgCostPerLiter: 0 },
+        tier: isOwner ? newTier : { ...newTier, avgCostPerLiter: 0, stockCostValue: 0 },
         recap: isOwner ? computeDailyRecap(db, dateStr) : null
       });
     }
@@ -1498,11 +1729,12 @@ const server = http.createServer(async (req, res) => {
 
       const tier = db.retailTiers.find(t => t.id === entry.tierId || t.name === entry.tierName);
       if (tier) {
-        const curLiters = Number(tier.stockLiters) || 0;
-        const curVal = curLiters * (Number(tier.avgCostPerLiter) || 0);
+        const curLiters = round2(Number(tier.stockLiters) || 0);
+        const curVal = getTierCostValue(tier);
         const remLiters = Math.max(0, round2(curLiters - (Number(entry.addedLiters) || 0)));
-        const remVal = Math.max(0, curVal - (Number(entry.addedValue) || 0));
+        const remVal = remLiters > 0 ? Math.max(0, round2(curVal - (Number(entry.addedValue) || 0))) : 0;
         tier.stockLiters = remLiters;
+        tier.stockCostValue = remVal;
         if (remLiters > 0 && remVal > 0) {
           tier.avgCostPerLiter = Math.round(remVal / remLiters);
         } else if (entry.prevAvgCost > 0) {
