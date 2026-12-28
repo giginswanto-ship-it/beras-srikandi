@@ -525,109 +525,114 @@ body {
   gap: 8px;
 }
 
-/* ==================== RETAIL TIER CARDS (MOBILE-FIRST RAPI) ==================== */
+/* ==================== RETAIL TIER LIST (MODEL BARIS RAPI UNTUK HP) ==================== */
 .tier-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-auto-rows: 1fr;
-  gap: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
   margin-bottom: 10px;
-  align-items: stretch;
 }
 
 .tier-card {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  min-height: 84px;
-  height: 100%;
+  min-height: 58px;
   overflow: hidden;
-  border-radius: 13px;
-  padding: 10px 11px;
+  border-radius: 12px;
+  padding: 9px 12px;
   text-align: left;
   cursor: pointer;
   font-family: inherit;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
   justify-content: space-between;
-  gap: 5px;
+  gap: 10px;
   border: 1.5px solid var(--border-strong);
   background: var(--surface);
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
 }
 
 .tier-card:active {
-  transform: scale(0.985);
+  transform: scale(0.99);
 }
 
 .tier-card.selected {
   border: 2px solid #d97706;
-  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
-  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.18);
+  background: linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%);
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.16);
 }
 
 .tier-card.empty-tier {
   background: var(--surface-alt);
-  border-style: dashed;
 }
 
 .tier-card.selected.empty-tier {
-  border-style: solid;
   background: #fffbeb;
 }
 
-.tier-card-top {
+.tier-row-radio {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  min-width: 0;
-}
-
-.tier-card-label {
+  justify-content: center;
   font-size: 11px;
-  font-weight: 800;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-weight: 900;
+  color: #fff;
+}
+
+.tier-card.selected .tier-row-radio {
+  border-color: #d97706;
+  background: #d97706;
+}
+
+.tier-row-main {
+  flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.tier-card.selected .tier-card-label {
-  color: #92400e;
+.tier-row-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: nowrap;
 }
-
-.tier-stock-pill {
-  flex-shrink: 0;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 2px 6px;
-  border-radius: 999px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.tier-stock-pill.ok { background: var(--brand-light); color: var(--brand-dark); }
-.tier-stock-pill.low { background: var(--accent-light); color: #92400e; }
-.tier-stock-pill.empty { background: var(--danger-light); color: #991b1b; }
 
 .tier-card-price {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 900;
   color: #b45309;
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 
 .tier-card-price small {
   font-size: 11.5px;
   font-weight: 700;
   color: #92400e;
+}
+
+.tier-card-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .tier-card-note {
@@ -643,16 +648,39 @@ body {
   line-height: 1.25;
 }
 
+.tier-row-right {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.tier-stock-pill {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 56px;
+  text-align: center;
+}
+
+.tier-stock-pill.ok { background: var(--brand-light); color: var(--brand-dark); }
+.tier-stock-pill.low { background: var(--accent-light); color: #92400e; }
+.tier-stock-pill.empty { background: var(--danger-light); color: #991b1b; }
+
 .tier-cart-tag {
   display: inline-block;
-  margin-top: 1px;
   font-size: 10.5px;
   font-weight: 800;
   color: #92400e;
-  background: rgba(245, 158, 11, 0.2);
+  background: rgba(245, 158, 11, 0.22);
   padding: 1px 6px;
   border-radius: 6px;
-  align-self: flex-start;
+  white-space: nowrap;
 }
 
 .tier-stock-card {
@@ -5158,18 +5186,22 @@ function renderKasirRetailTiers() {
     const isEmpty = remAfterCartL <= 0;
     const isLow = !isEmpty && remAfterCartL < 10;
     const stockClass = isEmpty ? 'empty' : (isLow ? 'low' : 'ok');
-    const cleanName = String(t.name || '').replace(/^Eceran\s+Rp\s*[\d.,]+/i, '').trim();
-    const topLabel = isSel ? '✓ Dipilih' : (cleanName || 'Eceran');
-    const noteText = t.mixNotes && t.mixNotes !== 'Siap diisi / mix karung' ? t.mixNotes : (cleanName || 'Kotak eceran');
+    const cleanName = String(t.name || '').trim();
+    const noteText = t.mixNotes && t.mixNotes !== 'Siap diisi / mix karung' ? t.mixNotes : 'Kotak Eceran';
     return `
       <button type="button" onclick="selectRetailTier('${escapeHtml(t.id)}')" class="tier-card ${isSel ? 'selected' : ''} ${isEmpty ? 'empty-tier' : ''}">
-        <div class="tier-card-top">
-          <span class="tier-card-label">${escapeHtml(topLabel)}</span>
-          <span class="tier-stock-pill ${stockClass}">${formatNum(remAfterCartL)} L</span>
+        <span class="tier-row-radio">${isSel ? '✓' : ''}</span>
+        <div class="tier-row-main">
+          <div class="tier-row-title-line">
+            <span class="tier-card-price">${formatRp(t.pricePerLiter)}<small>/L</small></span>
+            <span class="tier-card-name">${escapeHtml(cleanName)}</span>
+          </div>
+          <div class="tier-card-note">${escapeHtml(noteText)}</div>
         </div>
-        <div class="tier-card-price">${formatRp(t.pricePerLiter)}<small>/L</small></div>
-        <div class="tier-card-note">${escapeHtml(noteText)}</div>
-        ${inCartL > 0 ? `<span class="tier-cart-tag">🛒 ${inCartL} L di keranjang</span>` : ''}
+        <div class="tier-row-right">
+          <span class="tier-stock-pill ${stockClass}">${formatNum(remAfterCartL)} L</span>
+          ${inCartL > 0 ? `<span class="tier-cart-tag">🛒 ${inCartL} L</span>` : ''}
+        </div>
       </button>
     `;
   }).join('');

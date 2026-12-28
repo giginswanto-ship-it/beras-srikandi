@@ -1966,18 +1966,22 @@ function renderKasirRetailTiers() {
     const isEmpty = remAfterCartL <= 0;
     const isLow = !isEmpty && remAfterCartL < 10;
     const stockClass = isEmpty ? 'empty' : (isLow ? 'low' : 'ok');
-    const cleanName = String(t.name || '').replace(/^Eceran\s+Rp\s*[\d.,]+/i, '').trim();
-    const topLabel = isSel ? '✓ Dipilih' : (cleanName || 'Eceran');
-    const noteText = t.mixNotes && t.mixNotes !== 'Siap diisi / mix karung' ? t.mixNotes : (cleanName || 'Kotak eceran');
+    const cleanName = String(t.name || '').trim();
+    const noteText = t.mixNotes && t.mixNotes !== 'Siap diisi / mix karung' ? t.mixNotes : 'Kotak Eceran';
     return `
       <button type="button" onclick="selectRetailTier('${escapeHtml(t.id)}')" class="tier-card ${isSel ? 'selected' : ''} ${isEmpty ? 'empty-tier' : ''}">
-        <div class="tier-card-top">
-          <span class="tier-card-label">${escapeHtml(topLabel)}</span>
-          <span class="tier-stock-pill ${stockClass}">${formatNum(remAfterCartL)} L</span>
+        <span class="tier-row-radio">${isSel ? '✓' : ''}</span>
+        <div class="tier-row-main">
+          <div class="tier-row-title-line">
+            <span class="tier-card-price">${formatRp(t.pricePerLiter)}<small>/L</small></span>
+            <span class="tier-card-name">${escapeHtml(cleanName)}</span>
+          </div>
+          <div class="tier-card-note">${escapeHtml(noteText)}</div>
         </div>
-        <div class="tier-card-price">${formatRp(t.pricePerLiter)}<small>/L</small></div>
-        <div class="tier-card-note">${escapeHtml(noteText)}</div>
-        ${inCartL > 0 ? `<span class="tier-cart-tag">🛒 ${inCartL} L di keranjang</span>` : ''}
+        <div class="tier-row-right">
+          <span class="tier-stock-pill ${stockClass}">${formatNum(remAfterCartL)} L</span>
+          ${inCartL > 0 ? `<span class="tier-cart-tag">🛒 ${inCartL} L</span>` : ''}
+        </div>
       </button>
     `;
   }).join('');
