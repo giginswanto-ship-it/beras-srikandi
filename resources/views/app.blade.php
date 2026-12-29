@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DUTA BERAS SRIKANDI — Kasir, Kas Harian & Rekap Laba</title>
+  <meta name="theme-color" content="#15803d" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css?v=20" />
 </head>
 <body class="is-logged-out">
@@ -141,6 +143,17 @@
 
   <!-- ==================== MAIN CONTENT ==================== -->
   <main class="app-main">
+
+    <!-- BANNER AKTIVASI AUDIO & PANTAU LATAR BELAKANG HP (KHUSUS OWNER, HILANG OTOMATIS SETELAH 1X SENTUH) -->
+    <div id="ownerAudioUnlockBanner" class="hidden no-print" style="margin-bottom:12px;background:linear-gradient(90deg,#fef3c7 0%,#fde68a 100%);border:1.5px solid #f59e0b;border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(217,119,6,0.14);">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+        <span style="font-size:20px;line-height:1;">🪙</span>
+        <div style="font-size:13px;font-weight:800;color:#78350f;line-height:1.3;">
+          Aktifkan suara koin keras & pantau latar belakang HP agar tetap berbunyi walau sedang buka aplikasi lain.
+        </div>
+      </div>
+      <button type="button" onclick="activateOwnerCoinAudioFromBanner()" class="btn btn-amber btn-xs" style="min-height:36px;padding:4px 12px;white-space:nowrap;">🔊 Aktifkan Suara</button>
+    </div>
 
     <!-- BANNER PERMINTAAN IZIN BELANJA STOK TUNAI (KHUSUS OWNER BU KARTIKA) -->
     <div id="ownerStockRequestBanner" class="perm-owner-banner hidden no-print">
@@ -1500,6 +1513,45 @@
         </div>
       </div>
 
+      <!-- 3B. Pengaturan Suara Uang Logam Penjualan (Khusus Owner) -->
+      <div id="ownerCoinSoundSection" class="hidden" style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:12px;padding:12px;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:14px;font-weight:800;color:#92400e;">🪙 Suara Uang Logam Penjualan (Khusus Owner)</div>
+            <div id="coinSoundStatusText" style="font-size:12px;font-weight:700;color:var(--brand-dark);margin-top:2px;">🔊 Aktif — Berbunyi otomatis keras di akun Owner setiap ada penjualan beras</div>
+          </div>
+          <button type="button" onclick="testCoinDropSound()" class="btn btn-amber btn-xs" style="min-height:36px;padding:4px 12px;">🔊 Tes Aktif</button>
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <div style="font-size:12px;font-weight:800;color:#92400e;margin-bottom:6px;">Pilih Jenis Suara Uang Logam Asli (3 Pilihan):</div>
+          <div id="coinSoundPresetList" class="list-stack" style="gap:6px;"></div>
+        </div>
+
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--text-soft);cursor:pointer;padding-top:8px;border-top:1px dashed #fcd34d;">
+          <input type="checkbox" id="chkCoinSoundEnabled" checked onchange="onToggleCoinSoundEnabled()" style="width:18px;height:18px;accent-color:var(--brand);" />
+          <span>Bunyikan suara uang logam jatuh keras otomatis di akun Owner setiap ada penjualan beras di Kasir</span>
+        </label>
+
+        <!-- Mode Pantau Latar Belakang HP (Tetap Bunyi Saat Buka Aplikasi Lain) -->
+        <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #fcd34d;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:12.5px;font-weight:800;color:#92400e;">📡 Mode Pantau Latar Belakang HP</div>
+              <div id="ownerBgMonitorStatus" style="font-size:11.5px;font-weight:700;color:#92400e;margin-top:1px;">🟡 Ketuk "Tes Aktif" sekali agar jalur latar belakang HP aktif</div>
+            </div>
+            <button type="button" onclick="startBackgroundCoinTest5s()" class="btn btn-blue-soft btn-xs" style="min-height:34px;padding:4px 10px;white-space:nowrap;">⏱️ Tes 5 Detik</button>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--text-soft);cursor:pointer;">
+            <input type="checkbox" id="chkCoinBgMonitorEnabled" checked onchange="onToggleCoinBgMonitorEnabled()" style="width:18px;height:18px;accent-color:var(--brand);" />
+            <span>Tetap bunyikan keras walau Owner sedang membuka aplikasi lain di HP</span>
+          </label>
+          <div style="font-size:11px;font-weight:600;color:#78350f;margin-top:5px;line-height:1.35;">
+            💡 Tips HP: Besarkan volume Media, biarkan aplikasi tetap terbuka di latar belakang (jangan di-swipe tutup), & gunakan tombol <b>⏱️ Tes 5 Detik</b> lalu pindah ke aplikasi lain untuk menguji langsung di HP Anda.
+          </div>
+        </div>
+      </div>
+
       <!-- 4. Master Data & Rumus Bisnis (Khusus Owner) -->
       <div id="ownerSettingsSection" class="hidden" style="background:var(--brand-soft);border:1.5px solid #86efac;border-radius:12px;padding:12px;margin-bottom:12px;">
         <div style="font-size:14px;font-weight:800;color:var(--brand-darker);margin-bottom:8px;">🌾 Master Beras, Harga & Rumus (Owner)</div>
@@ -1630,6 +1682,6 @@
   <!-- Toast Notifikasi -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=34"></script>
+  <script src="app.js?v=41"></script>
 </body>
 </html>

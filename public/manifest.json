@@ -1,0 +1,10 @@
+{
+  "name": "DUTA BERAS SRIKANDI",
+  "short_name": "Beras Srikandi",
+  "description": "Aplikasi Kasir, Stok Beras & Rekap Laba Harian Duta Beras Srikandi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eef2f6",
+  "theme_color": "#15803d",
+  "lang": "id"
+}

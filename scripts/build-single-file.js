@@ -56,6 +56,11 @@ js = js.replace(
 
 // 3. Inline CSS & JS cleanly into single standalone HTML
 html = html.replace(
+  /\s*<link rel="manifest" href="manifest\.json" \/>/,
+  ''
+);
+
+html = html.replace(
   /<link rel="stylesheet" href="styles\.css\?v=\d+" \/>/,
   `<style>\n${css}\n  </style>`
 );
