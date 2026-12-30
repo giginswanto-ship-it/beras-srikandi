@@ -48,11 +48,12 @@ class TransactionController extends Controller
                 if (!is_array($rawItem)) {
                     continue;
                 }
-                $mode = ($rawItem['mode'] ?? 'liter') === 'karung' ? 'karung' : 'liter';
+                $rawMode = strtolower((string) ($rawItem['mode'] ?? 'liter'));
+                $mode = in_array($rawMode, ['karung', 'kg', 'liter'], true) ? $rawMode : 'liter';
                 $rawQty = $rawItem['qty'] ?? null;
                 if (!is_numeric($rawQty) || (float) $rawQty < 1 || floor((float) $rawQty) != (float) $rawQty) {
                     return [
-                        'error' => 'Satuan penjualan terkecil adalah 1 liter/karung (harus bilangan bulat, tidak boleh pecahan)',
+                        'error' => 'Satuan penjualan terkecil adalah 1 liter/kg/karung (harus bilangan bulat, tidak boleh pecahan)',
                         'status' => 400,
                     ];
                 }
@@ -102,15 +103,25 @@ class TransactionController extends Controller
                         $lbl = $rawItem['riceName'] ?? $rawItem['tierId'] ?? '-';
                         return ['error' => "Kotak beras eceran \"{$lbl}\" tidak ditemukan di data stok", 'status' => 400];
                     }
-                    $pricePerUnit = (int) round((float) ($rawItem['pricePerUnit'] ?? $tier->price_per_liter));
-                    $costPerUnit = (int) $tier->avg_cost_per_liter;
+                    $isKgMode = $mode === 'kg';
+                    $defaultPrice = $isKgMode
+                        ? (int) round((int) $tier->price_per_liter * InventoryService::DEFAULT_LITERS_PER_KG)
+                        : (int) $tier->price_per_liter;
+                    $pricePerUnit = (int) round((float) ($rawItem['pricePerUnit'] ?? $defaultPrice));
+                    $costPerUnit = $isKgMode
+                        ? (int) round((int) $tier->avg_cost_per_liter * InventoryService::DEFAULT_LITERS_PER_KG)
+                        : (int) $tier->avg_cost_per_liter;
+                    $litersNeeded = $isKgMode
+                        ? $this->inv->round2($qty * InventoryService::DEFAULT_LITERS_PER_KG)
+                        : (float) $qty;
+
                     $subtotal = (int) round($qty * $pricePerUnit);
                     $itemCost = (int) round($qty * $costPerUnit);
                     $profit = $subtotal - $itemCost;
 
                     $prevTotalRetail = $this->inv->round2((float) $retailTiers->sum('stock_liters'));
                     $prevTierStock = $this->inv->round2((float) $tier->stock_liters);
-                    $ded = $this->inv->deductRetailStockLiters($retailTiers, $tier, $qty);
+                    $ded = $this->inv->deductRetailStockLiters($retailTiers, $tier, $litersNeeded);
                     $nextTierStock = $this->inv->round2((float) $tier->stock_liters);
                     $nextTotalRetail = $this->inv->round2((float) $retailTiers->sum('stock_liters'));
 
@@ -118,9 +129,9 @@ class TransactionController extends Controller
                         'riceId' => null,
                         'tierId' => $tier->id,
                         'riceName' => $tier->name,
-                        'mode' => 'liter',
+                        'mode' => $isKgMode ? 'kg' : 'liter',
                         'qty' => $qty,
-                        'unit' => 'Liter',
+                        'unit' => $isKgMode ? 'Kg' : 'Liter',
                         'pricePerUnit' => $pricePerUnit,
                         'costPerUnit' => $costPerUnit,
                         'subtotal' => $subtotal,

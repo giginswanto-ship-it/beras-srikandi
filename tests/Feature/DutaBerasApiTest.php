@@ -200,4 +200,110 @@ class DutaBerasApiTest extends TestCase
         $this->assertEquals(5000, $pay->json('payment.totalSpread'));
         $this->assertEquals(1, $pay->json('rice.stockBagsIcih'));
     }
+
+    public function test_auto_calibrated_kg_and_liter_retail_sales_and_stock_restoration(): void
+    {
+        $kTok = $this->loginAs('encum', '123123');
+        $oTok = $this->loginAs('Tika', '220717');
+
+        // 1. Cek kalibrasi otomatis harga per kg & per liter pada state Kasir & Owner
+        $kState = $this->withHeader('Authorization', 'Bearer ' . $kTok)->getJson('/api/state')->assertStatus(200);
+        $kT1 = collect($kState->json('retailTiers'))->firstWhere('id', 't1'); // Rp 12.000/L
+        $kT2 = collect($kState->json('retailTiers'))->firstWhere('id', 't2'); // Rp 12.500/L
+        $kR1 = collect($kState->json('riceTypes'))->firstWhere('id', 'r1');   // Rp 390.000/25kg = 31,25L
+
+        $this->assertEquals(12000, $kT1['pricePerLiter']);
+        $this->assertEquals(15000, $kT1['pricePerKg']); // 12.000 * 1,25
+        $this->assertEquals(25.0, $kT1['stockKg']);     // 31,25 / 1,25
+        $this->assertEquals(0, $kT1['avgCostPerKg']);   // Modal tetap tersembunyi dari Kasir
+
+        $this->assertEquals(12500, $kT2['pricePerLiter']);
+        $this->assertEquals(15625, $kT2['pricePerKg']); // 12.500 * 1,25
+        $this->assertEquals(12480, $kR1['sellPerLiterAuto']); // 390.000 / 31,25
+        $this->assertEquals(15600, $kR1['sellPerKgAuto']);    // 390.000 / 25
+
+        // 2. Tolak pecahan 0.5 kg
+        $this->withHeader('Authorization', 'Bearer ' . $kTok)
+            ->postJson('/api/sales', [
+                'paymentMethod' => 'tunai',
+                'items' => [['mode' => 'kg', 'tierId' => 't1', 'qty' => 0.5]],
+            ])
+            ->assertStatus(400);
+
+        // 3. Transaksi gabungan: 4 kg dari t1 (otomatis Rp 15.000/kg, potong 5 L) + 2 L dari t2 (Rp 12.500/L) + 2 kg dari t2 (otomatis Rp 15.625/kg, potong 2,5 L)
+        $saleRes = $this->withHeader('Authorization', 'Bearer ' . $kTok)
+            ->postJson('/api/sales', [
+                'paymentMethod' => 'tunai',
+                'items' => [
+                    ['mode' => 'kg', 'tierId' => 't1', 'qty' => 4],
+                    ['mode' => 'liter', 'tierId' => 't2', 'qty' => 2],
+                    ['mode' => 'kg', 'tierId' => 't2', 'qty' => 2],
+                ],
+            ])
+            ->assertStatus(201);
+
+        // Total = (4 * 15.000) + (2 * 12.500) + (2 * 15.625) = 60.000 + 25.000 + 31.250 = 116.250
+        $this->assertEquals(116250, $saleRes->json('sale.total'));
+        $saleId = $saleRes->json('sale.id');
+
+        // Cek stok t1 berkurang 5 L (31,25 -> 26,25 L = 21 kg), t2 berkurang 4,5 L (31,25 -> 26,75 L)
+        $tiersAfter = collect($saleRes->json('retailTiers'));
+        $this->assertEquals(26.25, $tiersAfter->firstWhere('id', 't1')['stockLiters']);
+        $this->assertEquals(21.0, $tiersAfter->firstWhere('id', 't1')['stockKg']);
+        $this->assertEquals(26.75, $tiersAfter->firstWhere('id', 't2')['stockLiters']);
+
+        // Cek rekap harian Owner mencatat literSold = 2, kgSold = 6, retailLitersEquivalent = 9,5
+        $oState = $this->withHeader('Authorization', 'Bearer ' . $oTok)->getJson('/api/state')->assertStatus(200);
+        $recap = $oState->json('dailyRecaps.0');
+        $this->assertEquals(2.0, $recap['literSold']);
+        $this->assertEquals(6.0, $recap['kgSold']);
+        $this->assertEquals(9.5, $recap['retailLitersEquivalent']);
+        $this->assertEquals(25000, $recap['literOmzet']);
+        $this->assertEquals(91250, $recap['kgOmzet']);
+
+        // 4. Hapus transaksi -> stok t1 & t2 kembali tepat 31,25 L
+        $this->withHeader('Authorization', 'Bearer ' . $oTok)
+            ->deleteJson("/api/sales/{$saleId}?restoreStock=true")
+            ->assertStatus(200);
+
+        $oRestored = $this->withHeader('Authorization', 'Bearer ' . $oTok)->getJson('/api/state')->assertStatus(200);
+        $restoredTiers = collect($oRestored->json('retailTiers'));
+        $this->assertEquals(31.25, $restoredTiers->firstWhere('id', 't1')['stockLiters']);
+        $this->assertEquals(31.25, $restoredTiers->firstWhere('id', 't2')['stockLiters']);
+    }
+
+    public function test_owner_can_edit_bagged_rice_prices_and_stock_while_kasir_is_blocked(): void
+    {
+        $kTok = $this->loginAs('encum', '123123');
+        $oTok = $this->loginAs('Tika', '220717');
+
+        // Kasir tidak boleh edit master harga/stok karungan
+        $this->withHeader('Authorization', 'Bearer ' . $kTok)
+            ->putJson('/api/rice/r1', ['costPerBag' => 350000, 'sellPerBag' => 385000, 'stockBags' => 7])
+            ->assertStatus(403);
+
+        // Owner koreksi harga beli, harga jual, dan jumlah karung (Girang & Icih)
+        $res = $this->withHeader('Authorization', 'Bearer ' . $oTok)
+            ->putJson('/api/rice/r1', [
+                'name' => 'Pandan Wangi Super',
+                'kgPerBag' => 25,
+                'costPerBag' => 355000,
+                'sellPerBag' => 395000,
+                'stockBags' => 6,
+                'stockBagsIcih' => 2,
+            ])
+            ->assertStatus(200);
+
+        $this->assertEquals('Pandan Wangi Super', $res->json('rice.name'));
+        $this->assertEquals(355000, $res->json('rice.costPerBag'));
+        $this->assertEquals(395000, $res->json('rice.sellPerBag'));
+        $this->assertEquals(6.0, $res->json('rice.stockBags'));
+        $this->assertEquals(2.0, $res->json('rice.stockBagsIcih'));
+
+        // Cek snapshot hari ini langsung mencerminkan koreksi stok & nilai beli
+        $oState = $this->withHeader('Authorization', 'Bearer ' . $oTok)->getJson('/api/state')->assertStatus(200);
+        $bagItem = collect($oState->json('dailyRecaps.0.stockSnapshot.bagItems'))->firstWhere('riceId', 'r1');
+        $this->assertEquals(8.0, $bagItem['totalItemBags']);
+        $this->assertEquals(8 * 355000, $bagItem['bagsValue']);
+    }
 }

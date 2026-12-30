@@ -6,7 +6,7 @@
   <title>DUTA BERAS SRIKANDI — Kasir, Kas Harian & Rekap Laba</title>
   <meta name="theme-color" content="#15803d" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=21" />
 </head>
 <body class="is-logged-out">
 
@@ -200,26 +200,37 @@
             </div>
           </div>
 
-          <div class="grid-2">
+          <div class="grid-3">
             <button id="btnModeLiter" onclick="setSaleMode('liter')" class="mode-card active-liter">
               <div class="mode-top">
-                <span class="badge badge-amber">Ecer</span>
-                <span style="font-size:20px;">⚖️</span>
+                <span class="badge badge-amber">Liter</span>
+                <span style="font-size:18px;">⚖️</span>
               </div>
               <div>
-                <div class="mode-title">JUAL ECER</div>
-                <div class="mode-sub">Tipe Harga / Liter (Mix)</div>
+                <div class="mode-title">ECER LITER</div>
+                <div class="mode-sub">Per Liter</div>
+              </div>
+            </button>
+
+            <button id="btnModeKg" onclick="setSaleMode('kg')" class="mode-card">
+              <div class="mode-top">
+                <span class="badge badge-info">Kilo</span>
+                <span style="font-size:18px;">🏋️</span>
+              </div>
+              <div>
+                <div class="mode-title">ECER KILO</div>
+                <div class="mode-sub">Auto ×1,25</div>
               </div>
             </button>
 
             <button id="btnModeKarung" onclick="setSaleMode('karung')" class="mode-card">
               <div class="mode-top">
                 <span class="badge badge-brand">Grosir</span>
-                <span style="font-size:20px;">📦</span>
+                <span style="font-size:18px;">📦</span>
               </div>
               <div>
-                <div class="mode-title">JUAL KARUNG</div>
-                <div class="mode-sub">Per Jenis Beras / Karung</div>
+                <div class="mode-title">KARUNG</div>
+                <div class="mode-sub">Per Karung</div>
               </div>
             </button>
           </div>
@@ -238,12 +249,15 @@
               <input type="date" id="kasirDateInput" onchange="onFormDateChange('kasirDateInput')" />
             </div>
 
-            <!-- MODE ECER: PILIH TIPE HARGA PER LITER (HASIL MIX) -->
+            <!-- MODE ECER: PILIH TIPE HARGA (LITER & KILOGRAM TERKALIBRASI OTOMATIS) -->
             <div id="kasirRetailTierWrap" class="field">
               <label class="field-label">
-                <span>Pilih Tipe Harga Beras Eceran (Per Liter)</span>
+                <span id="kasirTierSelectLabel">Pilih Jenis Harga Eceran (Otomatis Liter & Kg)</span>
                 <span id="kasirLowTierBadge" class="badge badge-danger hidden">Kotak Tipis</span>
               </label>
+              <div style="font-size:11.5px;font-weight:700;color:#075985;background:#f0f9ff;border:1px solid #bae6fd;border-radius:9px;padding:6px 10px;margin-bottom:8px;">
+                🔄 Kalibrasi Otomatis <b>1 kg = 1,25 Liter</b> — harga per Liter & per Kg sudah terhitung otomatis.
+              </div>
               <div id="kasirRetailTierGrid" class="tier-grid"></div>
               <div id="kasirTierStockInfo" class="helper-text" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700;">
                 <span>Kotak: -</span>
@@ -279,14 +293,19 @@
               <div id="quickQtyButtons" style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px;"></div>
             </div>
 
-            <div class="highlight-box" style="margin-bottom:14px;">
-              <div>
-                <div class="meta-label">Subtotal Item</div>
-                <div id="kasirItemSubtotal" class="big-num brand">Rp 0</div>
+            <div class="highlight-box" style="margin-bottom:14px;flex-direction:column;align-items:stretch;gap:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div>
+                  <div class="meta-label">Subtotal Item</div>
+                  <div id="kasirItemSubtotal" class="big-num brand">Rp 0</div>
+                </div>
+                <div id="kasirItemProfitWrap" style="text-align:right;">
+                  <div class="meta-label">Laba Kotor Item</div>
+                  <div id="kasirItemProfit" class="big-num amber" style="font-size:19px;">Rp 0</div>
+                </div>
               </div>
-              <div id="kasirItemProfitWrap" style="text-align:right;">
-                <div class="meta-label">Laba Kotor Item</div>
-                <div id="kasirItemProfit" class="big-num amber" style="font-size:19px;">Rp 0</div>
+              <div id="kasirItemConvInfo" style="font-size:12px;font-weight:700;color:#075985;border-top:1px dashed var(--border-strong);padding-top:5px;">
+                Kalibrasi otomatis: 1 kg = 1,25 Liter
               </div>
             </div>
 
@@ -577,7 +596,8 @@
               <span id="calcProfitBag" style="color:var(--brand);">Laba: Rp 0/Krg</span>
             </label>
             <input type="number" id="buySellBagInput" step="1000" oninput="updateBuyCalc()" class="input" placeholder="Contoh: 350000" />
-            <div class="helper-text">Harga jual eceran per liter diatur per kotak tipe harga di bawah (karena beras eceran dapat di-mix).</div>
+            <div class="helper-text" id="buySellAutoEquiv" style="color:#075985;font-weight:700;">Ekuivalen jual: Rp 0/L • Rp 0/kg (1 kg = 1,25 L)</div>
+            <div class="helper-text">Harga jual eceran (Liter & Kg otomatis) diatur per kotak tipe harga di bawah.</div>
           </div>
 
           <div class="field" style="margin-bottom:14px;">
@@ -857,8 +877,8 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">🏷️ Kotak Beras Eceran (Tipe Harga / Liter)</h3>
-                <p id="retailTierValSub" class="card-sub">Stok beras eceran siap jual per tipe harga</p>
+                <h3 class="card-title">🏷️ Kotak Beras Eceran (Otomatis /L & /Kg)</h3>
+                <p id="retailTierValSub" class="card-sub">Stok beras eceran siap jual — kalibrasi otomatis 1 kg = 1,25 Liter</p>
               </div>
             </div>
 
@@ -1050,7 +1070,7 @@
                 <tr>
                   <th>Tipe Eceran</th>
                   <th class="num-right">Stok</th>
-                  <th class="num-right">Harga/L</th>
+                  <th class="num-right">Harga /L & /Kg</th>
                   <th class="num-right">Nilai</th>
                 </tr>
               </thead>
@@ -1196,38 +1216,42 @@
           <input type="number" id="mRiceConv" step="0.25" value="31.25" readonly class="input" style="background:var(--brand-soft);border-color:var(--brand);" />
         </div>
         <div>
-          <label class="field-label" for="mRiceCostBag">Modal / Karung (Rp)</label>
+          <label class="field-label" for="mRiceCostBag">Harga Beli / Karung (Rp)</label>
           <input type="number" id="mRiceCostBag" step="500" placeholder="325000" oninput="updateRiceModalPreview()" class="input" />
         </div>
       </div>
 
       <!-- Preview Otomatis Modal per Liter di dalam Modal -->
       <div class="highlight-box brand" style="margin-bottom:12px;padding:10px 12px;">
-        <div class="meta-label" style="color:var(--brand-dark);">Perkiraan Harga Modal per Liter</div>
+        <div class="meta-label" style="color:var(--brand-dark);">Perkiraan Harga Beli (Modal) per Liter</div>
         <div id="mCalcCostPerLiter" class="big-num brand" style="font-size:24px;">Rp 0</div>
         <div id="mCalcFormula" style="font-size:11.5px;font-weight:700;color:var(--brand-dark);">25 kg × 1,25 = 31,25 Liter</div>
       </div>
 
       <div class="field" style="margin-bottom:10px;">
         <label class="field-label" for="mRiceSellBag">
-          <span>Jual / Karung (Rp)</span>
+          <span>Harga Jual / Karung (Rp)</span>
           <span id="mProfitBag" style="font-size:12px;color:var(--brand);"></span>
         </label>
         <input type="number" id="mRiceSellBag" step="1000" placeholder="350000" oninput="updateRiceModalPreview()" class="input" />
+        <div id="mSellAutoEquiv" class="helper-text" style="color:#075985;font-weight:700;">Ekuivalen jual: Rp 0/L • Rp 0/kg</div>
       </div>
-      <div class="grid-2" style="margin-bottom:16px;">
+      <div class="grid-2" style="margin-bottom:10px;">
         <div>
-          <label class="field-label" for="mRiceStockBags">🏠 Stok Girang (Krg)</label>
-          <input type="number" id="mRiceStockBags" step="1" min="0" value="0" class="input" />
+          <label class="field-label" for="mRiceStockBags">🏠 Jumlah Karung Girang</label>
+          <input type="number" id="mRiceStockBags" step="1" min="0" value="0" oninput="updateRiceModalPreview()" class="input" />
         </div>
         <div>
-          <label class="field-label" for="mRiceStockBagsIcih">🏪 Stok Icih (Krg)</label>
-          <input type="number" id="mRiceStockBagsIcih" step="1" min="0" value="0" class="input" />
+          <label class="field-label" for="mRiceStockBagsIcih">🏪 Jumlah Karung Icih</label>
+          <input type="number" id="mRiceStockBagsIcih" step="1" min="0" value="0" oninput="updateRiceModalPreview()" class="input" />
         </div>
+      </div>
+      <div id="mRiceStockSummary" style="background:var(--accent-soft);border:1.5px solid #f59e0b;border-radius:10px;padding:8px 11px;margin-bottom:14px;font-size:12.5px;font-weight:800;color:#92400e;">
+        Total Stok: 0 Karung • Nilai Beli: Rp 0
       </div>
       <div class="grid-2">
-        <button onclick="closeRiceModal()" class="btn btn-soft">Batal</button>
-        <button onclick="saveRiceType()" class="btn btn-brand">💾 Simpan</button>
+        <button type="button" onclick="closeRiceModal()" class="btn btn-soft">Batal</button>
+        <button type="button" id="btnSaveRiceModal" onclick="saveRiceType()" class="btn btn-brand">💾 Simpan Perubahan</button>
       </div>
       <button type="button" id="btnDeleteRiceInModal" onclick="deleteRiceFromModal()" class="btn btn-danger-soft btn-sm btn-block hidden" style="margin-top:10px;">🗑️ Hapus Jenis Beras Ini</button>
     </div>
@@ -1281,24 +1305,30 @@
         <label class="field-label" for="mTierName">Nama / Label Kotak Eceran</label>
         <input type="text" id="mTierName" class="input" placeholder="Misal: Eceran Super (Rp 13.500)" />
       </div>
-      <div class="grid-2" style="margin-bottom:12px;">
+      <div class="grid-2" style="margin-bottom:10px;">
         <div>
           <label class="field-label" for="mTierPrice">Harga Jual / Liter (Rp)</label>
-          <input type="number" id="mTierPrice" step="100" placeholder="13500" oninput="updateTierModalPreview()" class="input input-amber" />
+          <input type="number" id="mTierPrice" step="100" placeholder="13500" oninput="onTierPriceLiterInput()" class="input input-amber" />
         </div>
         <div>
-          <label class="field-label" for="mTierCost">Modal Mix / Liter (Rp)</label>
-          <input type="number" id="mTierCost" step="100" placeholder="11000" oninput="updateTierModalPreview()" class="input" />
+          <label class="field-label" for="mTierPriceKg">Harga Jual / Kg (Auto ×1,25)</label>
+          <input type="number" id="mTierPriceKg" step="100" placeholder="16875" oninput="onTierPriceKgInput()" class="input" style="background:#f0f9ff;border-color:#0284c7;color:#075985;" />
         </div>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label class="field-label" for="mTierCost">Modal Mix / Liter (Rp)</label>
+        <input type="number" id="mTierCost" step="100" placeholder="11000" oninput="updateTierModalPreview()" class="input" />
       </div>
       <div class="highlight-box" style="margin-bottom:12px;">
         <div>
-          <div class="meta-label">Estimasi Laba / Liter</div>
-          <div id="mTierProfitPreview" class="big-num brand" style="font-size:20px;">Rp 0/L</div>
+          <div class="meta-label">Estimasi Laba / L & / Kg</div>
+          <div id="mTierProfitPreview" class="big-num brand" style="font-size:18px;">Rp 0/L</div>
+          <div id="mTierProfitKgPreview" style="font-size:12px;font-weight:800;color:#0369a1;margin-top:2px;">Rp 0/kg</div>
         </div>
         <div style="text-align:right;">
           <div class="meta-label">Nilai Stok (Harga Jual)</div>
           <div id="mTierStockValPreview" class="big-num amber" style="font-size:17px;">Rp 0</div>
+          <div id="mTierStockKgPreview" style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-top:2px;">≈ 0 kg</div>
         </div>
       </div>
       <div class="field">
@@ -1682,6 +1712,6 @@
   <!-- Toast Notifikasi -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=41"></script>
+  <script src="app.js?v=43"></script>
 </body>
 </html>

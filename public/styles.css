@@ -565,12 +565,22 @@ body {
   box-shadow: 0 3px 10px rgba(217, 119, 6, 0.16);
 }
 
+.tier-card.selected.mode-kg {
+  border: 2px solid #0284c7;
+  background: linear-gradient(90deg, #f0f9ff 0%, #e0f2fe 100%);
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.18);
+}
+
 .tier-card.empty-tier {
   background: var(--surface-alt);
 }
 
 .tier-card.selected.empty-tier {
   background: #fffbeb;
+}
+
+.tier-card.selected.mode-kg.empty-tier {
+  background: #f0f9ff;
 }
 
 .tier-row-radio {
@@ -593,6 +603,11 @@ body {
   background: #d97706;
 }
 
+.tier-card.selected.mode-kg .tier-row-radio {
+  border-color: #0284c7;
+  background: #0284c7;
+}
+
 .tier-row-main {
   flex: 1;
   min-width: 0;
@@ -604,13 +619,13 @@ body {
 .tier-row-title-line {
   display: flex;
   align-items: baseline;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .tier-card-price {
-  font-size: 19px;
+  font-size: 18.5px;
   font-weight: 900;
   color: #92400e;
   line-height: 1.15;
@@ -620,10 +635,41 @@ body {
   flex-shrink: 0;
 }
 
+.tier-card-price.kg-price {
+  color: #0369a1;
+}
+
 .tier-card-price small {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
   color: #78350f;
+}
+
+.tier-card-price.kg-price small {
+  color: #075985;
+}
+
+.tier-card-alt-price {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #e0f2fe;
+  color: #0369a1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tier-card-alt-price.liter-alt {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.tier-card-sub-stock {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .tier-card-name {
@@ -896,8 +942,8 @@ body {
 
 /* ==================== MODE SELECTOR CARDS ==================== */
 .mode-card {
-  min-height: 82px;
-  padding: 12px 14px;
+  min-height: 86px;
+  padding: 10px 10px;
   border-radius: var(--radius);
   border: 2px solid var(--border);
   background: var(--surface);
@@ -908,20 +954,28 @@ body {
   flex-direction: column;
   justify-content: space-between;
   transition: all 0.15s ease;
+  min-width: 0;
 }
 
 .mode-card.active-liter {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: #78350f;
-  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.14);
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.16);
+}
+
+.mode-card.active-kg {
+  border-color: #0284c7;
+  background: #f0f9ff;
+  color: #075985;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.18);
 }
 
 .mode-card.active-karung {
   border-color: var(--brand);
   background: var(--brand-soft);
   color: var(--brand-darker);
-  box-shadow: 0 4px 12px rgba(21, 128, 61, 0.14);
+  box-shadow: 0 4px 12px rgba(21, 128, 61, 0.16);
 }
 
 .mode-top {
@@ -929,18 +983,22 @@ body {
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  gap: 4px;
 }
 
 .mode-title {
-  font-size: 17px;
-  font-weight: 800;
-  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 900;
+  margin-top: 5px;
+  line-height: 1.15;
 }
 
 .mode-sub {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
   opacity: 0.85;
+  margin-top: 2px;
+  line-height: 1.2;
 }
 
 /* ==================== SUMMARY BOXES ==================== */

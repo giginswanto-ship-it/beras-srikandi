@@ -85,7 +85,14 @@ class InventoryService
         }
         $unitPrice = (int) round((float) ($item['pricePerUnit'] ?? 0));
         if ($unitPrice > 0) {
-            $found = $tiers->first(fn (RetailTier $t) => (int) $t->price_per_liter === $unitPrice);
+            $isKg = strtolower((string) ($item['mode'] ?? '')) === 'kg';
+            $found = $tiers->first(function (RetailTier $t) use ($unitPrice, $isKg) {
+                if ($isKg) {
+                    return (int) round((int) $t->price_per_liter * self::DEFAULT_LITERS_PER_KG) === $unitPrice
+                        || (int) $t->price_per_liter === $unitPrice;
+                }
+                return (int) $t->price_per_liter === $unitPrice;
+            });
             if ($found) {
                 return $found;
             }
@@ -224,7 +231,10 @@ class InventoryService
             return;
         }
 
-        $restoreQty = $this->round2((float) ($item->stock_deducted ?? $item->qty));
+        $fallbackQty = $item->mode === 'kg'
+            ? $this->round2((float) $item->qty * self::DEFAULT_LITERS_PER_KG)
+            : (float) $item->qty;
+        $restoreQty = $this->round2((float) ($item->stock_deducted ?? $fallbackQty));
         if ($restoreQty <= 0) {
             return;
         }
@@ -297,7 +307,9 @@ class InventoryService
         foreach ($retailTiers as $t) {
             $stockLiters = max(0.0, $this->round2((float) $t->stock_liters));
             $pricePerLiter = (int) $t->price_per_liter;
+            $pricePerKg = (int) round($pricePerLiter * self::DEFAULT_LITERS_PER_KG);
             $avgCostPerLiter = (int) $t->avg_cost_per_liter;
+            $avgCostPerKg = (int) round($avgCostPerLiter * self::DEFAULT_LITERS_PER_KG);
             $retailValue = (int) round($stockLiters * $pricePerLiter);
 
             $totalLiters = $this->round2($totalLiters + $stockLiters);
@@ -307,8 +319,11 @@ class InventoryService
                 'tierId' => $t->id,
                 'name' => $t->name,
                 'pricePerLiter' => $pricePerLiter,
+                'pricePerKg' => $pricePerKg,
                 'avgCostPerLiter' => $avgCostPerLiter,
+                'avgCostPerKg' => $avgCostPerKg,
                 'stockLiters' => $stockLiters,
+                'stockKg' => $this->round2($stockLiters / self::DEFAULT_LITERS_PER_KG),
                 'retailValue' => $retailValue,
                 'mixNotes' => (string) ($t->mix_notes ?? ''),
             ];
@@ -320,6 +335,7 @@ class InventoryService
             'totalBagsIcih' => $totalBagsIcih,
             'totalBags' => $totalBags,
             'totalLiters' => $totalLiters,
+            'totalRetailKg' => $this->round2($totalLiters / self::DEFAULT_LITERS_PER_KG),
             'totalBagsGirangValue' => $totalBagsGirangValue,
             'totalBagsIcihValue' => $totalBagsIcihValue,
             'totalBagsValue' => $totalBagsValue,
@@ -385,13 +401,17 @@ class InventoryService
                     unset($r);
                 }
             } else {
-                $dq = $this->round2((float) ($item['stockDeducted'] ?? $item['qty'] ?? 0));
+                $fallbackLiters = ($item['mode'] ?? '') === 'kg'
+                    ? $this->round2((float) ($item['qty'] ?? 0) * self::DEFAULT_LITERS_PER_KG)
+                    : (float) ($item['qty'] ?? 0);
+                $dq = $this->round2((float) ($item['stockDeducted'] ?? $fallbackLiters));
                 if ($dq <= 0) {
                     continue;
                 }
                 foreach ($retailItems as &$r) {
                     if (($r['tierId'] ?? null) === ($item['tierId'] ?? null) || strtolower(trim((string) ($r['name'] ?? ''))) === strtolower(trim((string) ($item['riceName'] ?? '')))) {
                         $r['stockLiters'] = max(0.0, $this->round2((float) ($r['stockLiters'] ?? 0) + $direction * $dq));
+                        $r['stockKg'] = $this->round2($r['stockLiters'] / self::DEFAULT_LITERS_PER_KG);
                         $r['retailValue'] = (int) round($r['stockLiters'] * (int) ($r['pricePerLiter'] ?? 0));
                         break;
                     }
@@ -409,6 +429,7 @@ class InventoryService
         $snap['totalBagsIcihValue'] = (int) array_sum(array_column($bagItems, 'icihValue'));
         $snap['totalBagsValue'] = $snap['totalBagsGirangValue'] + $snap['totalBagsIcihValue'];
         $snap['totalLiters'] = $this->round2(array_sum(array_column($retailItems, 'stockLiters')));
+        $snap['totalRetailKg'] = $this->round2($snap['totalLiters'] / self::DEFAULT_LITERS_PER_KG);
         $snap['totalRetailValue'] = (int) array_sum(array_column($retailItems, 'retailValue'));
         $snap['totalStockValue'] = $snap['totalBagsValue'] + $snap['totalRetailValue'];
         $snap['updatedAt'] = $this->localTime();
@@ -451,6 +472,8 @@ class InventoryService
         $grossProfit = 0;
         $literSold = 0.0;
         $literOmzet = 0;
+        $kgSold = 0.0;
+        $kgOmzet = 0;
         $bagSold = 0.0;
         $bagOmzet = 0;
         $byRice = [];
@@ -470,12 +493,16 @@ class InventoryService
             foreach ($tx->items as $item) {
                 $key = $item->rice_name ?: 'Lainnya';
                 if (!isset($byRice[$key])) {
-                    $byRice[$key] = ['name' => $key, 'liters' => 0.0, 'bags' => 0.0, 'omzet' => 0, 'cost' => 0, 'profit' => 0];
+                    $byRice[$key] = ['name' => $key, 'liters' => 0.0, 'kg' => 0.0, 'bags' => 0.0, 'omzet' => 0, 'cost' => 0, 'profit' => 0];
                 }
                 if ($item->mode === 'karung') {
                     $bagSold = $this->round2($bagSold + (float) $item->qty);
                     $bagOmzet += (int) $item->subtotal;
                     $byRice[$key]['bags'] = $this->round2($byRice[$key]['bags'] + (float) $item->qty);
+                } elseif ($item->mode === 'kg') {
+                    $kgSold = $this->round2($kgSold + (float) $item->qty);
+                    $kgOmzet += (int) $item->subtotal;
+                    $byRice[$key]['kg'] = $this->round2($byRice[$key]['kg'] + (float) $item->qty);
                 } else {
                     $literSold = $this->round2($literSold + (float) $item->qty);
                     $literOmzet += (int) $item->subtotal;
@@ -564,6 +591,10 @@ class InventoryService
             'estimatedDrawerCash' => $estimatedDrawerCash,
             'literSold' => $literSold,
             'literOmzet' => $literOmzet,
+            'kgSold' => $kgSold,
+            'kgOmzet' => $kgOmzet,
+            'retailLitersEquivalent' => $this->round2($literSold + ($kgSold * self::DEFAULT_LITERS_PER_KG)),
+            'retailOmzet' => $literOmzet + $kgOmzet,
             'bagSold' => $bagSold,
             'bagOmzet' => $bagOmzet,
             'purchaseBags' => $purchaseBags,
@@ -728,14 +759,17 @@ class InventoryService
                     'note' => $s['note'] ?? null,
                 ]);
                 foreach (($s['items'] ?? []) as $it) {
+                    $rawItMode = strtolower((string) ($it['mode'] ?? 'liter'));
+                    $itMode = in_array($rawItMode, ['karung', 'kg', 'liter'], true) ? $rawItMode : 'liter';
+                    $defaultUnit = $itMode === 'karung' ? 'Karung' : ($itMode === 'kg' ? 'Kg' : 'Liter');
                     SaleItem::create([
                         'sale_id' => $sale->id,
                         'rice_id' => $it['riceId'] ?? null,
                         'tier_id' => $it['tierId'] ?? null,
                         'rice_name' => (string) ($it['riceName'] ?? 'Beras'),
-                        'mode' => ($it['mode'] ?? 'liter') === 'karung' ? 'karung' : 'liter',
+                        'mode' => $itMode,
                         'qty' => $this->round2((float) ($it['qty'] ?? 1)),
-                        'unit' => (string) ($it['unit'] ?? (($it['mode'] ?? 'liter') === 'karung' ? 'Karung' : 'Liter')),
+                        'unit' => (string) ($it['unit'] ?? $defaultUnit),
                         'price_per_unit' => (int) round((float) ($it['pricePerUnit'] ?? 0)),
                         'cost_per_unit' => (int) round((float) ($it['costPerUnit'] ?? 0)),
                         'subtotal' => (int) round((float) ($it['subtotal'] ?? 0)),

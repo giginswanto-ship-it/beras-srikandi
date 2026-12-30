@@ -37,12 +37,17 @@ class RetailTier extends Model
     public function toApiArray(bool $isOwner = true): array
     {
         $liters = max(0, round((float) $this->stock_liters, 2));
+        $pricePerLiter = (int) $this->price_per_liter;
+        $avgCostPerLiter = (int) $this->avg_cost_per_liter;
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'pricePerLiter' => (int) $this->price_per_liter,
-            'avgCostPerLiter' => $isOwner ? (int) $this->avg_cost_per_liter : 0,
+            'pricePerLiter' => $pricePerLiter,
+            'pricePerKg' => (int) round($pricePerLiter * 1.25),
+            'avgCostPerLiter' => $isOwner ? $avgCostPerLiter : 0,
+            'avgCostPerKg' => $isOwner ? (int) round($avgCostPerLiter * 1.25) : 0,
             'stockLiters' => $liters,
+            'stockKg' => round($liters / 1.25, 2),
             'stockCostValue' => $isOwner ? $this->getExactCostValue() : 0,
             'mixNotes' => (string) ($this->mix_notes ?? ''),
         ];

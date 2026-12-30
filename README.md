@@ -20,10 +20,14 @@ Tersedia dalam **2 mode lengkap**:
 - Mendukung kolom **Jenis Beras Baru** serta tombol **Tambah, Edit & Hapus Jenis Beras** (termasuk modal **Kelola Jenis Beras** tepat di atas dropdown) jika nama beras dari supplier berubah atau sudah tidak tersedia.
 - **Sumber Pembayaran Belanja Supplier:** pilihan jelas antara **🏦 Uang Owner di Bank (Bukan Uang Kas)** *(default, tidak mengurangi kas laci warung)* dan **💵 Uang Kas Laci Hari Ini** *(otomatis dicatat ke Kas Keluar kategori Belanja Stok tanpa menggandakan HPP)*.
 
-### 2. Penjualan Kasir (Eceran vs Karungan)
-- **Satuan penjualan terkecil:** bilangan bulat minimal **1** (`1L, 2L, 3L, 4L, ...` atau `1 karung, 2 karung, ...`) — tidak menerima pecahan.
-- **Penjualan Eceran (per Liter):** mengikuti **7 tipe harga eceran** (hasil mix jenis beras), bukan per merek karung:
-  - `Rp 12.000/L`, `Rp 12.500/L`, `Rp 13.000/L`, `Rp 13.500/L`, `Rp 14.000/L`, `Rp 15.000/L`, `Rp 22.000/L`
+### 2. Penjualan Kasir (Eceran Liter, Eceran Kilogram & Karungan)
+- **Satuan penjualan terkecil:** bilangan bulat minimal **1** (`1L, 2L, 3L, ...`, `1 kg, 2 kg, 3 kg, ...`, atau `1 karung, 2 karung, ...`) — tidak menerima pecahan.
+- **Kalibrasi Otomatis Liter ↔ Kilogram (`1 kg = 1,25 Liter`):**
+  - Kasir dapat langsung memilih 3 mode transaksi: **⚖️ ECER LITER**, **🏋️ ECER KILO**, dan **📦 KARUNG**.
+  - Harga per Kg untuk setiap kotak eceran otomatis dikalibrasi (`Harga/Kg = Harga/Liter × 1,25`), dan pemotongan stok kotak eceran (Liter) otomatis terkonversi (`Qty Kg × 1,25 Liter`).
+  - Setiap jenis beras karungan juga otomatis menampilkan ekuivalen harga per Liter dan per Kg.
+- **Penjualan Eceran (per Liter / per Kg):** mengikuti **7 tipe harga eceran** (hasil mix jenis beras), bukan per merek karung:
+  - `Rp 12.000/L` (`Rp 15.000/kg`), `Rp 12.500/L` (`Rp 15.625/kg`), `Rp 13.000/L` (`Rp 16.250/kg`), `Rp 13.500/L` (`Rp 16.875/kg`), `Rp 14.000/L` (`Rp 17.500/kg`), `Rp 15.000/L` (`Rp 18.750/kg`), `Rp 22.000/L` (`Rp 27.500/kg`)
 - **Penjualan Karungan (per Karung):** tetap mengikuti **jenis beras per karung** (mis. Pandan Wangi, Setra Ramos / IR64, Rojo Lele, Beras Pulen Super, dst.).
 
 ### 3. Fitur Buka Karung & Mix ke Kotak Eceran
